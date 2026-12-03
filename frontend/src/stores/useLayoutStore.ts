@@ -17,7 +17,8 @@ interface LayoutStore extends RoomLayoutState {
 
   // Actions
   setRoomDimensions: (lengthFt: number, widthFt: number, heightFt: number) => void;
-  setRoomDetails: (roomName: string, roomType: string, projectId: string) => void;
+  setRoomDetails: (roomName: string, roomType: string, projectId: string, roomId?: string) => void;
+  loadRoomState: (state: RoomLayoutState) => void;
   addItem: (item: Omit<LayoutItem, 'id'>) => string;
   updateItem: (id: string, updates: Partial<LayoutItem>) => void;
   removeItem: (id: string) => void;
@@ -51,6 +52,7 @@ const initialItems: LayoutItem[] = [
     widthFt: 6,
     heightFt: 6.5,
     verticalHeightFt: 1.5,
+    basePrice: 45000,
     customizations: {
       materialName: 'Dark Walnut Finish',
       materialPricePerSqFt: 85,
@@ -67,6 +69,7 @@ const initialItems: LayoutItem[] = [
     widthFt: 4,
     heightFt: 2,
     verticalHeightFt: 7,
+    basePrice: 28000,
     customizations: {
       materialName: 'Plywood + Sunmica Walnut',
       finishName: 'Matte',
@@ -88,6 +91,7 @@ const initialItems: LayoutItem[] = [
     widthFt: 1.5,
     heightFt: 1.5,
     verticalHeightFt: 2,
+    basePrice: 5000,
   },
   {
     id: 'placed-tv-1',
@@ -100,6 +104,7 @@ const initialItems: LayoutItem[] = [
     widthFt: 6,
     heightFt: 1.5,
     verticalHeightFt: 2,
+    basePrice: 20000,
   }
 ];
 
@@ -132,7 +137,24 @@ export const useLayoutStore = create<LayoutStore>((set, get) => ({
 
   setRoomDimensions: (lengthFt, widthFt, heightFt) => set({ lengthFt, widthFt, heightFt }),
   
-  setRoomDetails: (roomName, roomType, projectId) => set({ roomName, roomType, projectId }),
+  setRoomDetails: (roomName, roomType, projectId, roomId) =>
+    set((s) => ({ roomName, roomType, projectId, roomId: roomId ?? s.roomId })),
+
+  loadRoomState: (next) =>
+    set({
+      roomId: next.roomId,
+      projectId: next.projectId,
+      roomName: next.roomName,
+      roomType: next.roomType,
+      lengthFt: next.lengthFt,
+      widthFt: next.widthFt,
+      heightFt: next.heightFt,
+      items: next.items,
+      selectedItemId: null,
+      history: [next.items],
+      historyIndex: 0,
+      isLayoutAnimating: false,
+    }),
 
   setPhotoBackdrop: (url, opacity = 0.35) =>
     set({ photoBackdropUrl: url, photoBackdropOpacity: opacity }),

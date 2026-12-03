@@ -14,6 +14,7 @@ import { PricingPage } from './pages/PricingPage';
 import { QuotationPreviewPage } from './pages/QuotationPreviewPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { InventoryPage } from './pages/InventoryPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { ClientsPage } from './pages/ClientsPage';
 import { EvaluationPage } from './pages/EvaluationPage';
 import { useAuthStore } from './stores/useAuthStore';
@@ -28,20 +29,21 @@ export const App: React.FC = () => {
   return (
     <BrowserRouter>
       <Toaster 
-        position="top-right"
+        position="top-right" 
         toastOptions={{
           duration: 3000,
           style: {
-            background: '#1F1C19',
-            color: '#F7F6F2',
+            background: '#0F1629',
+            color: '#fff',
             fontSize: '13px',
-            borderRadius: '2px',
+            borderRadius: '10px',
           }
         }}
       />
       <Routes>
         <Route path="/login" element={<LoginGate />} />
 
+        {/* Authenticated Layout */}
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -58,8 +60,12 @@ export const App: React.FC = () => {
             <Route path="/orders" element={<OrdersPage />} />
             <Route path="/inventory" element={<InventoryPage />} />
             <Route path="/evaluation" element={<EvaluationPage />} />
-            {/* Reports removed from product nav — demo fixtures were misleading for FYP */}
-            <Route path="/reports" element={<Navigate to="/evaluation" replace />} />
+            <Route path="/reports" element={<ReportsPage />} />
+
+            {/* Stubs for other menu items */}
+            <Route path="/vendors" element={<OrdersPage />} />
+            <Route path="/tasks" element={<DashboardPage />} />
+            <Route path="/settings" element={<DashboardPage />} />
           </Route>
         </Route>
 

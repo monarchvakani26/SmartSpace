@@ -3,8 +3,18 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
 from pathlib import Path
+import httpx
 import joblib
 import pandas as pd
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+    load_dotenv(Path(__file__).resolve().parent / ".env")
+except ImportError:
+    pass
+
+from render_service import generate_photorealistic_render, get_render_service_status
 
 app = FastAPI(
     title="AI Interior Planner — AI/ML Service",
@@ -124,19 +134,79 @@ async def scene_analysis(
 @app.get("/health")
 def health_check():
     model_loaded = load_cost_model() is not None
+    render_status = get_render_service_status()
     return {
         "status": "healthy",
         "service": "SmartSpace assist service",
-        "version": "1.1.0",
-        "framing": "Constraint-based spatial assist + optional cost regressor — not CV reconstruction",
+        "version": "1.2.0",
+        "framing": "Constraint-based spatial assist + optional cost regressor + external AI image-to-image render",
         "engines": {
             "recommend": "rules",
             "optimize_layout": "heuristic-aabb",
             "predict_cost": "trained-pkl" if model_loaded else "heuristic-fallback",
             "scene_analysis": "approximate-photo-scale",
+            "photorealistic_render": render_status["model"] or "unconfigured",
         },
         "cost_model_loaded": model_loaded,
+        "photorealistic_render": render_status,
     }
+
+
+@app.get("/render-photorealistic/status")
+def render_photorealistic_status():
+    return get_render_service_status()
+
+
+@app.post("/render-photorealistic")
+async def render_photorealistic(
+    reference_image: UploadFile = File(...),
+    depth_map: Optional[UploadFile] = File(None),
+    design_metadata: str = Form("{}"),
+    style: str = Form("MODERN"),
+    lighting: str = Form("daylight"),
+    camera_angle: str = Form("corner"),
+):
+    """
+    Image-to-Image Photorealistic Interior Render Endpoint.
+    Accepts the Three.js geometric 3D reference render, an optional depth map,
+    and structured 2D/3D layout metadata, then dispatches to the configured
+    external image-to-image / structural-conditioning API.
+    """
+    allowed_types = {"image/png", "image/jpeg", "image/webp"}
+    if reference_image.content_type not in allowed_types:
+        raise HTTPException(status_code=415, detail="Reference image must be PNG, JPEG, or WebP")
+
+    ref_bytes = await reference_image.read()
+    if not ref_bytes:
+        raise HTTPException(status_code=422, detail="Reference image is empty")
+    if len(ref_bytes) > 15 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Reference image exceeds 15 MB limit")
+
+    depth_bytes: Optional[bytes] = None
+    if depth_map is not None:
+        if depth_map.content_type not in allowed_types:
+            raise HTTPException(status_code=415, detail="Depth map must be PNG, JPEG, or WebP")
+        depth_bytes = await depth_map.read()
+        if len(depth_bytes) > 15 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Depth map exceeds 15 MB limit")
+
+    try:
+        return await generate_photorealistic_render(
+            reference_image_bytes=ref_bytes,
+            depth_map_bytes=depth_bytes,
+            design_metadata_raw=design_metadata,
+            style=style,
+            lighting=lighting,
+            camera_angle=camera_angle,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except httpx.TimeoutException:
+        raise HTTPException(status_code=504, detail="External AI image generation service timed out. Please try again.")
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"AI image generation failed: {exc}")
 
 @app.post("/recommend")
 def recommend_furniture_materials(req: RecommendationRequest):

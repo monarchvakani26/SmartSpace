@@ -10,7 +10,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - '5432:5432'
+      - '5433:5432'
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-aip_user} -d ${POSTGRES_DB:-aip_db}']
       interval: 10s
@@ -59,6 +59,16 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-aip_user}:${POSTGRES_PASSWORD:-aip_pass}@db:5432/${POSTGRES_DB:-aip_db}
+      AI_RENDER_PROVIDER: ${AI_RENDER_PROVIDER:-}
+      XAI_API_KEY: ${XAI_API_KEY:-}
+      XAI_IMAGE_MODEL: ${XAI_IMAGE_MODEL:-grok-imagine-image-2.0}
+      STABILITY_API_KEY: ${STABILITY_API_KEY:-}
+      STABILITY_CONTROL_STRENGTH: ${STABILITY_CONTROL_STRENGTH:-0.78}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_IMAGE_MODEL: ${GEMINI_IMAGE_MODEL:-gemini-2.5-flash-image}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_IMAGE_MODEL: ${OPENAI_IMAGE_MODEL:-gpt-image-1}
+      AI_RENDER_TIMEOUT_SECONDS: ${AI_RENDER_TIMEOUT_SECONDS:-90}
     ports:
       - '8000:8000'
 

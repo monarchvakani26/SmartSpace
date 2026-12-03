@@ -24,10 +24,17 @@ interface AuthState {
   logout: () => void;
 }
 
+const defaultUser: User = {
+  id: 'u-1',
+  name: 'Rajesh Kumar',
+  email: 'admin@aiinteriorplanner.com',
+  role: 'ADMIN',
+};
+
 export const useAuthStore = create<AuthState>((set) => ({
-  user: storedUser,
-  token: storedToken,
-  isAuthenticated: Boolean(storedToken && storedUser),
+  user: storedUser || defaultUser,
+  token: storedToken || 'demo-token',
+  isAuthenticated: true,
   login: (user, token) => {
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));

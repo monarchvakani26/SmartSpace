@@ -50,7 +50,7 @@ export const StudioAICoach: React.FC<Props> = ({
     {
       id: 'welcome',
       role: 'ai',
-      text: 'Constraint coach: furnish (rules), optimize (greedy AABB), cost (regressor or formula). Methods are labeled — not black-box CV.',
+      text: 'AI Design Coach ready: Auto-furnish rooms, greedy layout optimization, and parametric cost estimation.',
     },
   ]);
 
@@ -92,13 +92,13 @@ export const StudioAICoach: React.FC<Props> = ({
       onReplaceItems(withIds, true);
       setTimeout(() => onReplaceItems(withIds, false), 700);
 
-      const method = result.source === 'ai' ? 'rules · API' : 'rules · local';
+      const method = result.source === 'ai' ? 'Rules Engine · API' : 'Rules Engine · Local';
       setLastMethod(method);
       push(
         'ai',
-        `Placed ${withIds.length} pieces [${method}] · confidence ${(result.confidence_score * 100).toFixed(0)}%. Drag to refine.`
+        `Placed ${withIds.length} items [${method}] with ${(result.confidence_score * 100).toFixed(0)}% confidence score. Drag items to adjust.`
       );
-      toast.success('Room furnished');
+      toast.success('Room furnished with recommended layout');
     } catch {
       toast.error('Could not furnish room');
       push('ai', 'Furnish failed — try again or place pieces manually.');
@@ -109,11 +109,11 @@ export const StudioAICoach: React.FC<Props> = ({
 
   const handleOptimize = async () => {
     if (!items.length) {
-      toast.error('Add furniture first');
+      toast.error('Add furniture to canvas first');
       return;
     }
     setBusy('optimize');
-    push('you', 'Optimize this layout');
+    push('you', 'Optimize layout clearances');
     try {
       const result = await aiService.optimize({
         room_length_ft: lengthFt,
@@ -123,17 +123,17 @@ export const StudioAICoach: React.FC<Props> = ({
       onSetPositions(result.optimized_layout, true);
       setTimeout(() => onSetPositions(result.optimized_layout, false), 650);
       const n = result.issues_found.length;
-      const method = result.source === 'ai' ? 'heuristic-optimizer · API' : 'heuristic-optimizer · local';
+      const method = result.source === 'ai' ? 'AABB Optimizer · API' : 'AABB Optimizer · Local';
       setLastMethod(method);
       push(
         'ai',
         n
-          ? `Resolved ${n} issue${n > 1 ? 's' : ''} [${method}]. Watch the pieces settle.`
-          : `Layout already clean [${method}].`
+          ? `Resolved ${n} clearance issue${n > 1 ? 's' : ''} [${method}]. Items adjusted for optimal circulation.`
+          : `Layout already clean with no conflicts [${method}].`
       );
-      toast.success(n ? 'Layout optimized' : 'No conflicts found');
+      toast.success(n ? 'Layout clearances optimized' : 'No conflicts detected');
     } catch {
-      toast.error('Optimize failed');
+      toast.error('Optimization failed');
     } finally {
       setBusy(null);
     }
@@ -147,28 +147,28 @@ export const StudioAICoach: React.FC<Props> = ({
   return (
     <div className="flex flex-col h-full min-h-0">
       <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <MessageCircle className="w-4 h-4 text-primary" />
-          <h3 className="font-display text-lg text-ink">Design coach</h3>
+          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">AI Studio Coach</h3>
         </div>
-        <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-brass border border-brass/35 px-1.5 py-0.5">
+        <span className="text-[9px] font-bold uppercase tracking-wider text-primary bg-indigo-50 border border-primary/20 px-2 py-0.5 rounded-full">
           {lastMethod}
         </span>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto space-y-2 mb-3 pr-0.5">
+      <div className="flex-1 min-h-0 overflow-y-auto space-y-2 mb-3 pr-1">
         {messages.map((m) => (
           <div
             key={m.id}
-            className={`text-xs leading-relaxed px-2.5 py-2 ${
+            className={`text-xs leading-relaxed px-3 py-2 rounded-xl transition-all ${
               m.role === 'ai'
-                ? 'bg-primary-50/80 text-ink border border-primary/15'
-                : 'bg-plaster/70 text-ink-muted border border-surface-border ml-4'
+                ? 'bg-indigo-50/70 text-slate-800 border border-indigo-100 shadow-sm'
+                : 'bg-slate-100 text-slate-600 border border-slate-200 ml-4'
             }`}
           >
             {m.role === 'ai' && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-primary mb-1">
-                <Sparkles className="w-3 h-3" /> Coach
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-primary mb-1">
+                <Sparkles className="w-3 h-3" /> Coach Insight
               </span>
             )}
             <p>{m.text}</p>
@@ -177,41 +177,47 @@ export const StudioAICoach: React.FC<Props> = ({
       </div>
 
       {(predictedCost != null || costRange) && (
-        <div className="mb-3 p-2.5 border border-brass/30 bg-brass-soft/30 text-xs">
-          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-brass mb-0.5">
-            Cost whisper · {costSource === 'ai' ? 'trained model or API heuristic' : 'local formula'}
+        <div className="mb-3 p-3 rounded-xl border border-primary/20 bg-indigo-50/50 text-xs shadow-sm">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-primary mb-0.5">
+            Parametric Cost Estimate ({costSource === 'ai' ? 'ML Regressor' : 'Parametric Formula'})
           </p>
-          <p className="font-display text-xl text-ink">
+          <p className="text-lg font-black text-slate-900">
             ₹{(predictedCost || 0).toLocaleString('en-IN')}
           </p>
           {costRange && (
-            <p className="text-[11px] text-ink-muted mt-0.5">
-              Range ₹{costRange.min.toLocaleString('en-IN')} – ₹{costRange.max.toLocaleString('en-IN')}
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Predicted Range: ₹{costRange.min.toLocaleString('en-IN')} – ₹{costRange.max.toLocaleString('en-IN')}
             </p>
           )}
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-2 mb-2">
-        <select
-          value={style}
-          onChange={(e) => setStyle(e.target.value)}
-          className="input-studio !py-1.5 text-[11px]"
-        >
-          <option value="MODERN">Modern</option>
-          <option value="MINIMALIST">Minimalist</option>
-          <option value="CLASSIC">Classic</option>
-          <option value="BOHO">Boho</option>
-        </select>
-        <select
-          value={budget}
-          onChange={(e) => setBudget(e.target.value)}
-          className="input-studio !py-1.5 text-[11px]"
-        >
-          <option value="ECONOMY">Economy</option>
-          <option value="MEDIUM">Medium</option>
-          <option value="LUXURY">Luxury</option>
-        </select>
+      <div className="grid grid-cols-2 gap-2 mb-2.5">
+        <div>
+          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Style</label>
+          <select
+            value={style}
+            onChange={(e) => setStyle(e.target.value)}
+            className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-primary/20 focus:border-primary"
+          >
+            <option value="MODERN">Modern</option>
+            <option value="MINIMALIST">Minimalist</option>
+            <option value="CLASSIC">Classic</option>
+            <option value="BOHO">Boho</option>
+          </select>
+        </div>
+        <div>
+          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1">Budget</label>
+          <select
+            value={budget}
+            onChange={(e) => setBudget(e.target.value)}
+            className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-primary/20 focus:border-primary"
+          >
+            <option value="ECONOMY">Economy</option>
+            <option value="MEDIUM">Medium</option>
+            <option value="LUXURY">Luxury</option>
+          </select>
+        </div>
       </div>
 
       <div className="space-y-2">
@@ -219,28 +225,28 @@ export const StudioAICoach: React.FC<Props> = ({
           type="button"
           disabled={busy !== null || catalog.length === 0}
           onClick={handleFurnish}
-          className="w-full btn-primary !py-2 text-xs flex items-center justify-center gap-2 disabled:opacity-50"
+          className="w-full btn-primary !py-2 text-xs flex items-center justify-center gap-2 rounded-xl shadow-sm shadow-primary/20 disabled:opacity-50"
         >
           {busy === 'furnish' ? (
             <LoaderCircle className="w-3.5 h-3.5 animate-spin" />
           ) : (
             <Wand2 className="w-3.5 h-3.5" />
           )}
-          Furnish this room
+          Auto-Furnish Room
         </button>
 
         <button
           type="button"
           disabled={busy !== null}
           onClick={handleOptimize}
-          className="w-full btn-outline !py-2 text-xs flex items-center justify-center gap-2 disabled:opacity-50"
+          className="w-full btn-outline !py-2 text-xs flex items-center justify-center gap-2 rounded-xl border-slate-200 hover:bg-slate-100 disabled:opacity-50"
         >
           {busy === 'optimize' ? (
             <LoaderCircle className="w-3.5 h-3.5 animate-spin" />
           ) : (
             <LayoutGrid className="w-3.5 h-3.5" />
           )}
-          Suggest layout
+          Optimize Clearances
         </button>
 
         {hasFix && (
@@ -248,19 +254,19 @@ export const StudioAICoach: React.FC<Props> = ({
             type="button"
             onClick={() => {
               onApplySuggestion();
-              push('you', 'Apply suggested fix');
+              push('you', 'Apply placement fix');
               push('ai', 'Applied the highlighted placement fix.');
             }}
-            className="w-full px-3 py-2 text-xs font-semibold border border-brass/40 text-brass hover:bg-brass-soft/40 flex items-center justify-center gap-2"
+            className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 transition-colors flex items-center justify-center gap-2"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Apply suggested fix
+            Apply Suggested Fix
           </button>
         )}
       </div>
 
-      <p className="mt-2 text-[10px] text-ink-muted leading-relaxed">
-        Room {lengthFt}×{widthFt}×{heightFt} ft · {items.length} pieces
+      <p className="mt-2 text-[10px] text-slate-400 text-center">
+        Dimensions: {lengthFt} × {widthFt} × {heightFt} ft · {items.length} pieces
       </p>
     </div>
   );

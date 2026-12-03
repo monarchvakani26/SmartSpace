@@ -56,6 +56,30 @@ export interface SceneAnalysisResult {
   source: 'ai' | 'local';
 }
 
+export interface PhotorealisticRenderStatus {
+  configured: boolean;
+  provider: string | null;
+  model: string | null;
+  requires_internet: boolean;
+  supports_structural_conditioning: boolean;
+  message: string;
+  service_online: boolean;
+}
+
+export interface PhotorealisticRenderResult {
+  status: string;
+  is_ai_generated: boolean;
+  image_data_url: string;
+  provider: string;
+  model: string;
+  structural_conditioning: string;
+  style: string;
+  lighting: string;
+  camera_angle: string;
+  prompt_used: string;
+  item_count: number;
+}
+
 async function postJson<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${AI_BASE}${path}`, {
     method: 'POST',
@@ -315,6 +339,7 @@ export function placeSuggestionsInRoom(
       widthFt: cat.defaultWidthFt,
       heightFt: cat.defaultHeightFt,
       verticalHeightFt: cat.defaultHeightM,
+      basePrice: cat.basePrice,
     });
 
     cursorX = x + cat.defaultWidthFt + 0.5;
@@ -432,5 +457,92 @@ export const aiService = {
     } catch {
       return localSceneFromPhoto(referenceWidthFt, roomHint);
     }
+  },
+
+  async getPhotorealisticRenderStatus(): Promise<PhotorealisticRenderStatus> {
+    try {
+      const res = await fetch(`${AI_BASE}/render-photorealistic/status`, {
+        signal: AbortSignal.timeout(4000),
+      });
+      if (!res.ok) throw new Error('Status check failed');
+      const data = await res.json();
+      return { ...data, service_online: true };
+    } catch {
+      return {
+        configured: false,
+        provider: null,
+        model: null,
+        requires_internet: true,
+        supports_structural_conditioning: false,
+        service_online: false,
+        message:
+          'AI service (port 8000) is offline or unreachable. Mode A (3D Preview) works offline; start the AI service with an API key for Mode B.',
+      };
+    }
+  },
+
+  async generatePhotorealisticRender(params: {
+    referenceBlob: Blob;
+    depthBlob?: Blob | null;
+    metadata: Record<string, unknown>;
+    style: string;
+    lighting: string;
+    cameraAngle: string;
+  }): Promise<PhotorealisticRenderResult> {
+    if (!params.referenceBlob || params.referenceBlob.size === 0) {
+      throw new Error('Captured 3D reference image is empty.');
+    }
+    if (params.referenceBlob.size > 15 * 1024 * 1024) {
+      throw new Error('Captured 3D reference image exceeds the 15 MB upload limit.');
+    }
+
+    const form = new FormData();
+    form.append('reference_image', params.referenceBlob, 'reference_3d.png');
+    if (params.depthBlob && params.depthBlob.size > 0 && params.depthBlob.size <= 15 * 1024 * 1024) {
+      form.append('depth_map', params.depthBlob, 'depth_map.png');
+    }
+    form.append('design_metadata', JSON.stringify(params.metadata));
+    form.append('style', params.style);
+    form.append('lighting', params.lighting);
+    form.append('camera_angle', params.cameraAngle);
+
+    let res: Response;
+    try {
+      res = await fetch(`${AI_BASE}/render-photorealistic`, {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(100000),
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'TimeoutError') {
+        throw new Error('AI image generation timed out after 100s. Please retry.');
+      }
+      throw new Error(
+        'Could not reach the AI service at ' +
+          AI_BASE +
+          '. Ensure the AI service is running and an external image-to-image API key is configured.'
+      );
+    }
+
+    if (!res.ok) {
+      let detail = `AI render failed (HTTP ${res.status})`;
+      try {
+        const errJson = await res.json();
+        if (errJson?.detail) detail = errJson.detail;
+      } catch {
+        // Keep HTTP error message
+      }
+      throw new Error(detail);
+    }
+
+    const data = await res.json();
+    if (!data?.image_base64) {
+      throw new Error('AI service returned no image data.');
+    }
+    const mime = data.mime_type || 'image/png';
+    return {
+      ...data,
+      image_data_url: `data:${mime};base64,${data.image_base64}`,
+    };
   },
 };

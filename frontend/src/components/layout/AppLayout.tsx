@@ -26,14 +26,14 @@ export const AppLayout: React.FC = () => {
 
   if (isImmersive && isStudio) {
     return (
-      <div className="min-h-screen bg-[#C9B8A0]/30">
+      <div className="min-h-screen bg-slate-900 text-white">
         <div className="fixed top-3 left-3 z-40">
           <button
             type="button"
             onClick={() => setImmersive(false)}
-            className="btn-outline !py-1.5 text-xs bg-surface-card/90"
+            className="btn-outline !py-1.5 text-xs bg-slate-800 text-white border-slate-700 hover:bg-slate-700"
           >
-            Exit present (Esc)
+            Exit Present (Esc)
           </button>
         </div>
         <div className="p-2 md:p-3 min-h-screen">
@@ -44,14 +44,14 @@ export const AppLayout: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex page-atmosphere">
+    <div className="min-h-screen bg-[#F5F6FA] flex">
       <Sidebar />
-      <main className="flex-1 ml-[200px] min-w-0 flex flex-col min-h-screen">
+      <main className="flex-1 ml-[220px] min-w-0 flex flex-col min-h-screen">
         <div
           className={
             isStudio
-              ? 'flex-1 p-3 md:p-4 w-full'
-              : 'flex-1 p-6 md:p-10 max-w-[1400px] w-full mx-auto'
+              ? 'flex-1 p-4 md:p-6 w-full'
+              : 'flex-1 p-6 md:p-8 max-w-[1600px] w-full mx-auto'
           }
         >
           <Outlet />

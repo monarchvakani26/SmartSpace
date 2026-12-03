@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { 
   User, Lead, Client, Project, FurnitureCategory, FurnitureCatalogItem, 
-  Quotation, Order, InventoryItem, CostBreakdown, PricingSettings 
+  Quotation, Order, InventoryItem, CostBreakdown, PricingSettings, LayoutItem, RoomLayoutState 
 } from '../types';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
@@ -24,6 +24,22 @@ apiClient.interceptors.request.use((config) => {
 // ─── Rich In-Memory & LocalStorage Persistent Mock Database Fallback ───
 
 const STORAGE_KEY = 'aip_mock_db_v1';
+const LAYOUT_STORAGE_KEY = 'aip_room_layouts_v1';
+
+function getSavedLayouts(): Record<string, RoomLayoutState> {
+  try {
+    const raw = localStorage.getItem(LAYOUT_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveLayoutLocally(projectId: string, state: RoomLayoutState) {
+  const map = getSavedLayouts();
+  map[projectId] = state;
+  localStorage.setItem(LAYOUT_STORAGE_KEY, JSON.stringify(map));
+}
 
 interface MockDB {
   leads: Lead[];
@@ -175,9 +191,175 @@ function saveDB(db: MockDB) {
 // ─── Unified Data Services ───
 
 export const apiService = {
-  saveRoomLayout: async (roomId: string, layout: { length: number; width: number; height: number; items: unknown[] }) => {
-    const res = await apiClient.patch(`/rooms/${roomId}/layout`, layout);
-    return res.data;
+  getProjectRoomLayout: async (projectId: string): Promise<{ layout: RoomLayoutState; project?: Project } | null> => {
+    const savedMap = getSavedLayouts();
+    const localSaved = savedMap[projectId];
+
+    try {
+      const [projectRes, catalog] = await Promise.all([
+        apiClient.get(`/projects/${projectId}`),
+        apiService.getFurnitureItems(),
+      ]);
+      const proj = projectRes.data;
+      const room = proj?.rooms?.[0];
+      const activeLayout = room?.layouts?.find((l: any) => l.isActive) || room?.layouts?.[0];
+
+      if (room && activeLayout) {
+        const byId = new Map<string, FurnitureCatalogItem>(catalog.map((c: FurnitureCatalogItem) => [c.id, c]));
+        const items: LayoutItem[] = (activeLayout.items || []).map((li: any) => {
+          const cat = byId.get(li.furnitureItemId);
+          return {
+            id: li.id,
+            furnitureItemId: li.furnitureItemId,
+            name: cat?.name || li.furnitureItem?.name || 'Furniture Item',
+            category: cat?.categoryName || li.furnitureItem?.category?.name,
+            x: li.x,
+            y: li.y,
+            rotation: li.rotation || 0,
+            widthFt: li.widthFt,
+            heightFt: li.heightFt,
+            verticalHeightFt: cat?.defaultHeightM || 2.5,
+            basePrice: cat?.basePrice,
+            customizations: li.customizations || undefined,
+          };
+        });
+        const layoutState: RoomLayoutState = {
+          roomId: room.id,
+          projectId: proj.id,
+          roomName: room.name || proj.name,
+          roomType: room.type || proj.type || 'BEDROOM',
+          lengthFt: activeLayout.length,
+          widthFt: activeLayout.width,
+          heightFt: activeLayout.height,
+          items,
+        };
+        return { layout: localSaved && localSaved.roomId === room.id && localSaved.items.length > 0 ? localSaved : layoutState, project: proj };
+      }
+
+      if (localSaved) {
+        return { layout: localSaved, project: proj };
+      }
+      if (proj) {
+        return {
+          layout: {
+            roomId: `local-room-${proj.id}`,
+            projectId: proj.id,
+            roomName: proj.name,
+            roomType: proj.type || 'BEDROOM',
+            lengthFt: 12,
+            widthFt: 10,
+            heightFt: 9,
+            items: [],
+          },
+          project: proj,
+        };
+      }
+    } catch {
+      // Backend offline — use locally saved layout or mock project metadata
+    }
+
+    if (localSaved) {
+      const mockProj = getDB().projects.find((p) => p.id === projectId);
+      return { layout: localSaved, project: mockProj };
+    }
+
+    const mockProj = getDB().projects.find((p) => p.id === projectId);
+    if (mockProj && projectId !== 'proj-1') {
+      return {
+        layout: {
+          roomId: `local-room-${mockProj.id}`,
+          projectId: mockProj.id,
+          roomName: mockProj.name,
+          roomType: mockProj.type || 'BEDROOM',
+          lengthFt: 12,
+          widthFt: 10,
+          heightFt: 9,
+          items: [],
+        },
+        project: mockProj,
+      };
+    }
+    return null;
+  },
+
+  createRoomForProject: async (payload: {
+    projectId: string;
+    name: string;
+    type: string;
+    length: number;
+    width: number;
+    height: number;
+  }): Promise<RoomLayoutState> => {
+    const fallback: RoomLayoutState = {
+      roomId: `local-room-${payload.projectId}`,
+      projectId: payload.projectId,
+      roomName: payload.name,
+      roomType: payload.type,
+      lengthFt: payload.length,
+      widthFt: payload.width,
+      heightFt: payload.height,
+      items: [],
+    };
+    try {
+      const res = await apiClient.post('/rooms', payload);
+      const room = res.data;
+      const state: RoomLayoutState = {
+        roomId: room.id,
+        projectId: payload.projectId,
+        roomName: room.name || payload.name,
+        roomType: room.type || payload.type,
+        lengthFt: payload.length,
+        widthFt: payload.width,
+        heightFt: payload.height,
+        items: [],
+      };
+      saveLayoutLocally(payload.projectId, state);
+      return state;
+    } catch {
+      saveLayoutLocally(payload.projectId, fallback);
+      return fallback;
+    }
+  },
+
+  saveRoomLayout: async (
+    roomId: string,
+    layout: {
+      projectId?: string;
+      roomName?: string;
+      roomType?: string;
+      length: number;
+      width: number;
+      height: number;
+      items: LayoutItem[];
+    }
+  ) => {
+    const projectId = layout.projectId || 'proj-1';
+    const localState: RoomLayoutState = {
+      roomId,
+      projectId,
+      roomName: layout.roomName || 'Master Bedroom',
+      roomType: layout.roomType || 'BEDROOM',
+      lengthFt: layout.length,
+      widthFt: layout.width,
+      heightFt: layout.height,
+      items: layout.items,
+    };
+    saveLayoutLocally(projectId, localState);
+
+    if (!roomId.startsWith('local-') && roomId !== 'room-101') {
+      try {
+        const res = await apiClient.patch(`/rooms/${roomId}/layout`, {
+          length: layout.length,
+          width: layout.width,
+          height: layout.height,
+          items: layout.items,
+        });
+        return { ...res.data, persistedTo: 'server' as const };
+      } catch {
+        // Local persistence already succeeded
+      }
+    }
+    return { ...localState, persistedTo: 'local' as const };
   },
   // Auth
   login: async (email: string, _password: string): Promise<{ token: string; user: User }> => {
@@ -321,12 +503,20 @@ export const apiService = {
 
   // Quotation & Costing
   calculateCost: (items: any[], settings: PricingSettings): CostBreakdown => {
-    const costItems = items.map((item, idx) => {
-      const base = item.basePrice || 20000;
-      const customAdder = item.customizations?.materialPricePerSqFt 
-        ? item.customizations.materialPricePerSqFt * (item.widthFt || 4) * (item.heightFt || 2) * 2 
+    const catalogById = new Map(initialMockDB.furnitureItems.map((c) => [c.id, c]));
+    const catalogByName = new Map(initialMockDB.furnitureItems.map((c) => [c.name.toLowerCase(), c]));
+
+    let materialCustomization = 0;
+    const costItems = items.map((item) => {
+      const matchedCatalog =
+        catalogById.get(item.furnitureItemId || item.id) ||
+        catalogByName.get((item.name || '').toLowerCase());
+      const base = typeof item.basePrice === 'number' ? item.basePrice : matchedCatalog?.basePrice || 20000;
+      const customAdder = item.customizations?.materialPricePerSqFt
+        ? Math.round(item.customizations.materialPricePerSqFt * (item.widthFt || 4) * (item.heightFt || 2) * 2)
         : 0;
-      const rate = base + customAdder;
+      materialCustomization += customAdder;
+      const rate = Math.round(base + customAdder);
       return {
         furnitureItemId: item.furnitureItemId || item.id,
         name: item.name || 'Furniture Item',
@@ -338,17 +528,15 @@ export const apiService = {
       };
     });
 
-    const itemsTotal = costItems.reduce((acc, curr) => acc + curr.amount, 0) || 120000;
-    const materialCustomization = Math.round(itemsTotal * 0.18);
-    const laborCharges = 15000;
-    const transport = 5000;
-    const otherCharges = 5000;
+    const itemsTotal = costItems.reduce((acc, curr) => acc + curr.amount, 0);
+    const laborCharges = costItems.length > 0 ? 15000 : 0;
+    const transport = costItems.length > 0 ? 5000 : 0;
+    const otherCharges = Math.round(itemsTotal * ((settings.contingency ?? 0) / 100));
 
-    const baseCost = itemsTotal + materialCustomization;
-    const withMargin = baseCost * (1 + (settings.profitMargin || 20) / 100);
-    const withDiscount = withMargin * (1 - (settings.discount || 0) / 100);
+    const withMargin = itemsTotal * (1 + (settings.profitMargin ?? 20) / 100);
+    const withDiscount = withMargin * (1 - (settings.discount ?? 0) / 100);
     const subTotal = Math.round(withDiscount + laborCharges + transport + otherCharges);
-    
+
     const gstPercent = 18;
     const gstAmount = settings.applyGst ? Math.round(subTotal * 0.18) : 0;
     const totalAmount = subTotal + gstAmount;
@@ -356,7 +544,7 @@ export const apiService = {
     return {
       items: costItems,
       itemsTotal,
-      materialCustomization,
+      materialCustomization: Math.round(materialCustomization),
       laborCharges,
       transport,
       otherCharges,

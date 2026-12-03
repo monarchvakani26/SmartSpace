@@ -107,6 +107,7 @@ export interface LayoutItem {
   widthFt: number;    // width in ft
   heightFt: number;   // depth in ft
   verticalHeightFt?: number; // 3D height
+  basePrice?: number; // catalog unit price in INR
   customizations?: LayoutItemCustomizations;
 }
 
