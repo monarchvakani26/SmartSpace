@@ -79,6 +79,8 @@ export const StudioAICoach: React.FC<Props> = ({
         style_preference: style,
         budget_tier: budget,
         room_area_sqft: lengthFt * widthFt,
+        room_length_ft: lengthFt,
+        room_width_ft: widthFt,
       });
       const drafts = placeSuggestionsInRoom(result.suggested_items, catalog, lengthFt, widthFt);
       const withIds: LayoutItem[] = drafts.map((d, i) => ({
@@ -96,7 +98,13 @@ export const StudioAICoach: React.FC<Props> = ({
       setLastMethod(method);
       push(
         'ai',
-        `Placed ${withIds.length} items [${method}] with ${(result.confidence_score * 100).toFixed(0)}% confidence score. Drag items to adjust.`
+        [
+          `Placed ${withIds.length} items [${method}].`,
+          result.fit ? `${result.fit.required_placed}/${result.fit.required_total} essentials fit; footprint ${result.fit.footprint_percent}% of floor.` : '',
+          ...(result.warnings || []),
+          ...(result.skipped || []).slice(0, 2).map((s) => `Skipped ${s.role}: ${s.reason}.`),
+          'Drag items to adjust.',
+        ].filter(Boolean).join(' ')
       );
       toast.success('Room furnished with recommended layout');
     } catch {

@@ -3,6 +3,7 @@ import {
   User, Lead, Client, Project, FurnitureCategory, FurnitureCatalogItem, 
   Quotation, Order, InventoryItem, CostBreakdown, PricingSettings, LayoutItem, RoomLayoutState 
 } from '../types';
+import { useDataModeStore } from '../stores/useDataModeStore';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
 
@@ -20,6 +21,19 @@ apiClient.interceptors.request.use((config) => {
   }
   return config;
 });
+
+// All API fallbacks below are entered only after this client reports a failed request.
+// Keeping the mode here makes the studio indicator follow the same decision.
+apiClient.interceptors.response.use(
+  (response) => {
+    useDataModeStore.getState().setFallback(false);
+    return response;
+  },
+  (error) => {
+    useDataModeStore.getState().setFallback(true);
+    return Promise.reject(error);
+  }
+);
 
 // ─── Rich In-Memory & LocalStorage Persistent Mock Database Fallback ───
 

@@ -1,4 +1,18 @@
 import { FurnitureCatalogItem, LayoutItem } from '../types';
+export { localOptimize } from '../utils/layoutOptimizer';
+import { localOptimize } from '../utils/layoutOptimizer';
+import { annealLayout, layoutCostBreakdown } from '../utils/layoutAnnealer';
+
+function annealOptimize(items: LayoutItem[], lengthFt: number, widthFt: number): OptimizeResult {
+  const before = layoutCostBreakdown(items, lengthFt, widthFt);
+  const result = annealLayout(items, lengthFt, widthFt);
+  const after = layoutCostBreakdown(result.optimized_layout, lengthFt, widthFt);
+  const issues = [
+    `Collisions: ${before.collisions} -> ${after.collisions}`,
+    `Objective cost: ${before.total.toFixed(0)} -> ${after.total.toFixed(0)} (simulated annealing, ${result.iterations} steps)`,
+  ];
+  return { status: 'optimized', conflicts_resolved: Math.max(0, before.collisions - after.collisions), issues_found: issues, optimized_layout: result.optimized_layout, source: 'local', passes: result.iterations };
+}
 
 const AI_BASE = import.meta.env.VITE_AI_SERVICE_URL || 'http://localhost:8000';
 
@@ -12,7 +26,10 @@ export interface RecommendResult {
     materials: string[];
   };
   suggested_items: Array<{ category: string; name: string; reason: string }>;
-  confidence_score: number;
+  /** Present when the server's constraint engine ran; describes what actually fit, not a probability. */
+  fit?: { required_placed: number; required_total: number; footprint_percent: number; footprint_limit_percent: number };
+  skipped?: Array<{ role: string; reason: string }>;
+  warnings?: string[];
   source: 'ai' | 'local';
 }
 
@@ -22,6 +39,7 @@ export interface OptimizeResult {
   issues_found: string[];
   optimized_layout: LayoutItem[];
   source: 'ai' | 'local';
+  passes: number;
 }
 
 export interface CostPredictResult {
@@ -141,67 +159,6 @@ export function localRecommend(roomType: string, style = 'MODERN'): RecommendRes
       materials: ['Plywood 18mm', 'Sunmica Walnut', 'Matte Laminate'],
     },
     suggested_items: suggested,
-    confidence_score: 0.82,
-    source: 'local',
-  };
-}
-
-export function localOptimize(
-  items: LayoutItem[],
-  lengthFt: number,
-  widthFt: number
-): OptimizeResult {
-  const issues: string[] = [];
-  const next = items.map((item) => ({ ...item }));
-
-  // Push out of bounds
-  for (const item of next) {
-    if (item.x + item.widthFt > lengthFt) {
-      issues.push(`${item.name} exceeds right wall`);
-      item.x = Math.max(0, lengthFt - item.widthFt - 0.4);
-    }
-    if (item.y + item.heightFt > widthFt) {
-      issues.push(`${item.name} exceeds bottom wall`);
-      item.y = Math.max(0, widthFt - item.heightFt - 0.4);
-    }
-    item.x = Math.max(0, item.x);
-    item.y = Math.max(0, item.y);
-  }
-
-  // Separate overlaps greedily
-  for (let pass = 0; pass < 4; pass++) {
-    for (let i = 0; i < next.length; i++) {
-      for (let j = i + 1; j < next.length; j++) {
-        const a = next[i];
-        const b = next[j];
-        const aDoor = /door|window/i.test(`${a.category} ${a.name}`);
-        const bDoor = /door|window/i.test(`${b.category} ${b.name}`);
-        if (aDoor || bDoor) continue;
-
-        const overlapX = a.x < b.x + b.widthFt && a.x + a.widthFt > b.x;
-        const overlapY = a.y < b.y + b.heightFt && a.y + a.heightFt > b.y;
-        if (!overlapX || !overlapY) continue;
-
-        issues.push(`${a.name} overlaps ${b.name}`);
-        const shiftRight = b.x + b.widthFt + 0.5;
-        const shiftDown = b.y + b.heightFt + 0.5;
-        if (shiftRight + a.widthFt <= lengthFt) {
-          a.x = Number(shiftRight.toFixed(2));
-        } else if (shiftDown + a.heightFt <= widthFt) {
-          a.y = Number(shiftDown.toFixed(2));
-        } else {
-          a.x = Number(Math.max(0, lengthFt - a.widthFt - 0.3).toFixed(2));
-          a.y = Number(Math.max(0, widthFt - a.heightFt - 0.3).toFixed(2));
-        }
-      }
-    }
-  }
-
-  return {
-    status: 'optimized',
-    conflicts_resolved: issues.length,
-    issues_found: [...new Set(issues)],
-    optimized_layout: next,
     source: 'local',
   };
 }
@@ -359,6 +316,8 @@ export const aiService = {
     budget_tier?: string;
     style_preference?: string;
     room_area_sqft?: number;
+    room_length_ft?: number;
+    room_width_ft?: number;
   }): Promise<RecommendResult> {
     try {
       const data = await postJson<Omit<RecommendResult, 'source'>>('/recommend', {
@@ -366,6 +325,8 @@ export const aiService = {
         budget_tier: params.budget_tier || 'MEDIUM',
         style_preference: params.style_preference || 'MODERN',
         room_area_sqft: params.room_area_sqft,
+        room_length_ft: params.room_length_ft,
+        room_width_ft: params.room_width_ft,
       });
       return { ...data, source: 'ai' };
     } catch {
@@ -379,30 +340,9 @@ export const aiService = {
     items: LayoutItem[];
     walkway_clearance_ft?: number;
   }): Promise<OptimizeResult> {
-    try {
-      const data = await postJson<{
-        status: string;
-        conflicts_resolved: number;
-        issues_found: string[];
-        optimized_layout: LayoutItem[];
-      }>('/optimize-layout', {
-        room_length_ft: params.room_length_ft,
-        room_width_ft: params.room_width_ft,
-        items: params.items,
-        walkway_clearance_ft: params.walkway_clearance_ft ?? 2.5,
-      });
-      // Merge AI coords with full item payloads
-      const byId = new Map(params.items.map((i) => [i.id, i]));
-      const optimized = data.optimized_layout.map((o) => {
-        const prev = byId.get(o.id) || params.items.find((i) => i.name === o.name);
-        return { ...(prev || o), ...o, id: o.id || prev?.id || `opt-${Math.random()}` };
-      });
-      // Run local pass for better overlap separation
-      const polished = localOptimize(optimized, params.room_length_ft, params.room_width_ft);
-      return { ...polished, source: 'ai', issues_found: [...data.issues_found, ...polished.issues_found] };
-    } catch {
-      return localOptimize(params.items, params.room_length_ft, params.room_width_ft);
-    }
+    // Simulated annealing runs in the browser (~70 ms) and beats the server's greedy separator in
+    // docs/evaluation/summary.md, so the /optimize-layout endpoint is no longer on this path.
+    return annealOptimize(params.items, params.room_length_ft, params.room_width_ft);
   },
 
   async predictCost(params: {
@@ -440,8 +380,13 @@ export const aiService = {
       if (!res.ok) throw new Error('scene analysis failed');
       const data = await res.json();
       if (!data.detected_objects?.length) {
-        const local = localSceneFromPhoto(referenceWidthFt, roomHint);
-        return { ...local, message: data.message || local.message, source: 'ai' };
+        // The model ran but found no furniture: report that instead of inventing a template.
+        return {
+          status: 'no_objects', approximate: true, reference_width_ft: referenceWidthFt,
+          room_length_ft: data.room_length_ft || 12, room_width_ft: data.room_width_ft || 10,
+          stages: data.stages || {}, detected_objects: [],
+          message: data.message || 'No furniture was detected in this photo.', source: 'ai',
+        };
       }
       return {
         status: data.status,

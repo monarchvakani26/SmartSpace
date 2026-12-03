@@ -2,34 +2,41 @@
 
 ## Purpose
 
-Provide reproducible FYP evidence that the **greedy AABB layout optimizer** and **layout score** behave measurably on synthetic stress rooms.
+Reproducible evidence for how well SmartSpace's layout optimizer works, compared against honest baselines.
 
 ## Method
 
-1. Build 12 synthetic rooms with intentional overlaps / boundary overflows (`frontend/src/utils/evaluation.ts`).
-2. Measure before: `collisionIds`, `analyzeLayout.score`, walkability %.
-3. Run `localOptimize` (same algorithm as FastAPI `/optimize-layout` polish).
-4. Measure after; report deltas.
+1. Generate N synthetic rooms from a seed (`frontend/src/evaluation/roomGenerator.ts`): 10-20 ft sides, 3-10 catalog furniture items, 1-2 doors, 0-2 windows, random placement (overlaps likely).
+2. Run each room through four strategies (`evaluationRunner.ts`):
+   - **unoptimized**: the generated layout.
+   - **greedy**: the legacy 4-pass separator (`layoutOptimizer.ts`).
+   - **random-search**: best of 4000 random full layouts under the same objective (equal-budget baseline).
+   - **annealing**: simulated annealing over position and 0/90 degree rotation (`layoutAnnealer.ts`), 4000 steps.
+3. Measure with `analyzeLayout` (collisions, door clearance, walkability, score) and with the optimization objective (`layoutCostBreakdown`).
+4. Report paired differences with bootstrap 95% confidence intervals, and repeat for seeds 1-5.
 
 ## How to run
 
-- **In app:** navigate to `/evaluation` (Evidence → Evaluation). Results compute live in the browser.
-- **Programmatic:** import `runEvaluation()` from `frontend/src/utils/evaluation.ts`.
+```bash
+cd frontend
+npm run evaluate     # writes docs/evaluation/results.csv and summary.md
+```
 
-## Metrics
+The in-app **Evidence -> Evaluation** page runs the annealer on a small fixed suite of named rooms.
 
-| Metric | Definition |
-|--------|------------|
-| Collisions | Count of furniture ids in pairwise AABB overlap (doors/windows excluded) |
-| Score | 0–100 from `analyzeLayout` (penalizes collisions, boundary, door clearance, low walkability) |
-| Walkable % | Fraction of 1 ft grid samples not inside furniture footprints |
+## Objective
 
-## Limits
+Lower is better. Weights live in `DEFAULT_WEIGHTS` (`layoutAnnealer.ts`):
+overlap area and per-pair penalty, intrusion into a door's 1 ft approach zone, tall (over 4 ft) furniture covering a window zone, aisles narrower than 1.5 ft, and distance of beds, wardrobes, sofas and TV units from a wall.
 
-- Synthetic rooms, not a client field study.
-- Optimizer is greedy multi-pass separation — not global optimal ILP/MILP.
-- Do not claim “AI accuracy %” without this (or a larger) table in the report.
+## Limits (state these in the report)
+
+- Synthetic rooms, not real client plans. No user study.
+- Objective weights are hand-chosen design heuristics, not learned from preference data.
+- Collisions and door intrusion are both measured and optimized, so they are not an unbiased external check. Walkability and the 0-100 score are not optimized directly.
+- Not a global optimum: simulated annealing is a stochastic heuristic. An exact ILP/CP-SAT baseline on small rooms would strengthen the claim.
+- Do not quote an "AI accuracy %" from this; quote the tables in `docs/evaluation/summary.md`.
 
 ## Cite
 
-`layout3d.ts` · `aiService.localOptimize` · `EvaluationPage.tsx`
+`layoutAnnealer.ts` · `layoutOptimizer.ts` · `layout3d.ts` · `evaluation/` · `docs/evaluation/summary.md`

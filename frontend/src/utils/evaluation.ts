@@ -4,7 +4,7 @@
  */
 import { LayoutItem } from '../types';
 import { analyzeLayout, collisionIds } from './layout3d';
-import { localOptimize } from '../services/aiService';
+import { annealLayout, layoutCostBreakdown } from './layoutAnnealer';
 
 export interface EvalRoom {
   id: string;
@@ -204,7 +204,8 @@ export function runEvaluation(suite: EvalRoom[] = buildEvalSuite()): {
   const rows: EvalRow[] = suite.map((room) => {
     const beforeIds = collisionIds(room.items);
     const before = analyzeLayout(room.items, room.lengthFt, room.widthFt);
-    const opt = localOptimize(room.items, room.lengthFt, room.widthFt);
+    const opt = annealLayout(room.items, room.lengthFt, room.widthFt);
+    const resolved = Math.max(0, layoutCostBreakdown(room.items, room.lengthFt, room.widthFt).collisions - layoutCostBreakdown(opt.optimized_layout, room.lengthFt, room.widthFt).collisions);
     const afterIds = collisionIds(opt.optimized_layout);
     const after = analyzeLayout(opt.optimized_layout, room.lengthFt, room.widthFt);
     return {
@@ -216,7 +217,7 @@ export function runEvaluation(suite: EvalRoom[] = buildEvalSuite()): {
       scoreAfter: after.score,
       walkableBefore: Number(before.walkablePercent.toFixed(1)),
       walkableAfter: Number(after.walkablePercent.toFixed(1)),
-      issuesResolved: opt.conflicts_resolved,
+      issuesResolved: resolved,
     };
   });
 

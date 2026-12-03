@@ -723,6 +723,7 @@ export function RoomShell({
   heightFt,
   textures,
   enclosed = false,
+  showCeiling = false,
   lightingMood = 'daylight',
 }: {
   lengthFt: number;
@@ -730,6 +731,8 @@ export function RoomShell({
   heightFt: number;
   textures: StudioTextures;
   enclosed?: boolean;
+  /** A ceiling slab hides the interior from every elevated camera, so it is opt-in. */
+  showCeiling?: boolean;
   lightingMood?: 'daylight' | 'evening' | 'studio';
 }) {
   const wallT = 0.35;
@@ -791,6 +794,7 @@ export function RoomShell({
             <meshStandardMaterial color={wallColor} roughness={0.92} />
           </mesh>
 
+          {showCeiling && (<>
           {/* Architectural ceiling slab + recessed cove strip */}
           <mesh position={[lengthFt / 2, heightFt + 0.12, widthFt / 2]} receiveShadow>
             <boxGeometry args={[lengthFt + wallT * 2, 0.24, widthFt + wallT * 2]} />
@@ -804,6 +808,7 @@ export function RoomShell({
               emissiveIntensity={lightingMood === 'evening' ? 1.2 : 0.7}
             />
           </mesh>
+          </>)}
         </>
       ) : (
         <>

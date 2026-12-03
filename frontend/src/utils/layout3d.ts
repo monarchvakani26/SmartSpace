@@ -56,7 +56,7 @@ export interface DesignAnalysis {
 }
 
 /** A 1 ft grid is intentionally conservative and derived entirely from the live layout. */
-export function analyzeLayout(items: LayoutItem[], lengthFt: number, widthFt: number): DesignAnalysis {
+export function analyzeLayout(items: LayoutItem[], lengthFt: number, widthFt: number, gridSizeFt = 1): DesignAnalysis {
   const furniture = furnitureItems(items);
   const roomAreaSqFt = lengthFt * widthFt;
   const collisionPairs: Array<[LayoutItem, LayoutItem]> = [];
@@ -67,7 +67,7 @@ export function analyzeLayout(items: LayoutItem[], lengthFt: number, widthFt: nu
   for (let i = 0; i < furniture.length; i++) for (let j = i + 1; j < furniture.length; j++) if (checkCollision(furniture[i], furniture[j])) collisionPairs.push([furniture[i], furniture[j]]);
   const occupiedAreaSqFt = furniture.reduce((sum, item) => sum + item.widthFt * item.heightFt, 0);
   let total = 0, blocked = 0;
-  for (let x = .5; x < lengthFt; x += 1) for (let y = .5; y < widthFt; y += 1) {
+  for (let x = gridSizeFt / 2; x < lengthFt; x += gridSizeFt) for (let y = gridSizeFt / 2; y < widthFt; y += gridSizeFt) {
     total++;
     if (furniture.some(item => { const box = footprint(item); return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom; })) blocked++;
   }
@@ -84,12 +84,31 @@ export function analyzeLayout(items: LayoutItem[], lengthFt: number, widthFt: nu
   return { roomAreaSqFt, occupiedAreaSqFt, freeAreaSqFt: Math.max(0, roomAreaSqFt - occupiedAreaSqFt), utilizationPercent, walkablePercent, collisionPairs, boundaryItemIds, doorObstructions, score, recommendation };
 }
 
+/**
+ * Doors sit on the bottom wall and windows on the top wall, in the first free slot along it, so
+ * click-to-add never drops an opening in the middle of the floor. Returns null for non-openings.
+ */
+export function wallPlacement(category: string, name: string, widthFt: number, heightFt: number, existing: LayoutItem[], lengthFt: number, widthRoomFt: number) {
+  const label = `${category} ${name}`.toLowerCase();
+  const isWindowLike = /window/.test(label), isDoorLike = /door/.test(label) && !/wardrobe|cabinet/.test(label);
+  if (!isWindowLike && !isDoorLike) return null;
+  const y = isWindowLike ? 0 : Math.max(0, widthRoomFt - heightFt);
+  const sameWall = existing.filter((item) => Math.abs(item.y - y) < 0.01 && /door|window/i.test(`${item.category} ${item.name}`));
+  const maxX = Math.max(0, lengthFt - widthFt);
+  for (let x = maxX / 2; x <= maxX + 0.01; x += widthFt + 0.5) {
+    for (const candidate of [x, maxX - x]) {
+      if (!sameWall.some((item) => candidate < item.x + item.widthFt + 0.5 && candidate + widthFt + 0.5 > item.x)) return { x: Number(candidate.toFixed(2)), y: Number(y.toFixed(2)) };
+    }
+  }
+  return { x: Number((maxX / 2).toFixed(2)), y: Number(y.toFixed(2)) };
+}
+
 /** 1 ft blocked cells for walkability heat overlay (normalized 0–1 room coords). */
-export function walkabilityCells(items: LayoutItem[], lengthFt: number, widthFt: number) {
+export function walkabilityCells(items: LayoutItem[], lengthFt: number, widthFt: number, gridSizeFt = 1) {
   const furniture = furnitureItems(items);
   const cells: Array<{ x: number; y: number; blocked: boolean }> = [];
-  for (let x = 0.5; x < lengthFt; x += 1) {
-    for (let y = 0.5; y < widthFt; y += 1) {
+  for (let x = gridSizeFt / 2; x < lengthFt; x += gridSizeFt) {
+    for (let y = gridSizeFt / 2; y < widthFt; y += gridSizeFt) {
       const blocked = furniture.some((item) => {
         const box = footprint(item);
         return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;

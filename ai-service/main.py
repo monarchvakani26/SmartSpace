@@ -14,7 +14,14 @@ try:
 except ImportError:
     pass
 
+import logging
+
 from render_service import generate_photorealistic_render, get_render_service_status
+from recommender import recommend as constraint_recommend
+from scene_vision import analyze_photo, vision_available
+from fastapi.concurrency import run_in_threadpool
+
+logger = logging.getLogger("smartspace.ai")
 
 app = FastAPI(
     title="AI Interior Planner — AI/ML Service",
@@ -44,6 +51,8 @@ class RecommendationRequest(BaseModel):
     budget_tier: str = "MEDIUM" # ECONOMY, MEDIUM, LUXURY
     style_preference: str = "MODERN" # MODERN, MINIMALIST, CLASSIC, BOHO
     room_area_sqft: Optional[float] = 120.0
+    room_length_ft: Optional[float] = None
+    room_width_ft: Optional[float] = None
 
 class CostPredictionRequest(BaseModel):
     room_type: str
@@ -127,7 +136,19 @@ async def scene_analysis(
     if len(data) > 15 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Image must be 15 MB or smaller")
 
-    return _approximate_scene(reference_width_ft, room_hint or "BEDROOM")
+    available, why = vision_available()
+    if available:
+        try:
+            result = await run_in_threadpool(analyze_photo, data, reference_width_ft, room_hint or "BEDROOM")
+            if not result["room_length_ft"] or not result["room_width_ft"]:
+                result["room_length_ft"], result["room_width_ft"] = 12.0, 10.0
+                result["message"] += " Room size defaulted to 12 x 10 ft because the floor could not be measured."
+            return result
+        except Exception:
+            logger.exception("Segmentation failed; falling back to the heuristic scene")
+    fallback = _approximate_scene(reference_width_ft, room_hint or "BEDROOM")
+    fallback["message"] = ("Vision model unavailable (" + why + "). " if not available else "Segmentation failed. ") + fallback["message"]
+    return fallback
 
 # ─── Endpoints ───
 
@@ -144,7 +165,7 @@ def health_check():
             "recommend": "rules",
             "optimize_layout": "heuristic-aabb",
             "predict_cost": "trained-pkl" if model_loaded else "heuristic-fallback",
-            "scene_analysis": "approximate-photo-scale",
+            "scene_analysis": "segformer-ade20k" if vision_available()[0] else "approximate-photo-scale",
             "photorealistic_render": render_status["model"] or "unconfigured",
         },
         "cost_model_loaded": model_loaded,
@@ -206,34 +227,16 @@ async def render_photorealistic(
     except httpx.TimeoutException:
         raise HTTPException(status_code=504, detail="External AI image generation service timed out. Please try again.")
     except Exception as exc:
+        logger.exception("Photorealistic render failed (provider=%s)", get_render_service_status().get("provider"))
         raise HTTPException(status_code=502, detail=f"AI image generation failed: {exc}")
 
 @app.post("/recommend")
 def recommend_furniture_materials(req: RecommendationRequest):
-    """
-    Deterministic & Explainable Constraint/Rules-Based Recommendation Engine
-    Ranks furniture catalog items and material combos by room type, budget tier, and style.
-    """
-    recommendations = {
-        "room_type": req.room_type,
-        "style_preference": req.style_preference,
-        "recommended_palette": {
-            "primary": "#5C4033" if req.style_preference == "CLASSIC" else "#0F1629",
-            "secondary": "#E2D4C3",
-            "accent": "#A67C52",
-            "materials": ["Plywood 18mm", "Sunmica Walnut", "Matte Laminate"]
-        },
-        "suggested_items": [
-            {"category": "Beds", "name": "King Size Bed", "reason": "Anchors the long wall; leave walk aisle"},
-            {"category": "Wardrobes", "name": "3 Door Wardrobe", "reason": "Back-wall storage with clearance"},
-            {"category": "Tables", "name": "Bed Side Table", "reason": "Flanking nightstand"},
-            {"category": "Tables", "name": "TV Unit with Storage", "reason": "Opposite media wall"},
-            {"category": "Doors", "name": "Standard Door", "reason": "Entry opening"}
-        ],
-        "confidence_score": 0.86,
-        "method": "rules"
-    }
-    return recommendations
+    """Constraint-based recommendation: every item is checked against cited planning rules for the actual room size."""
+    area = req.room_area_sqft or 120.0
+    length = req.room_length_ft or round((area * 1.2) ** 0.5, 1)
+    width = req.room_width_ft or round(area / length, 1)
+    return constraint_recommend(req.room_type, length, width, req.budget_tier, req.style_preference)
 
 @app.post("/predict-cost")
 def predict_project_cost(req: CostPredictionRequest):

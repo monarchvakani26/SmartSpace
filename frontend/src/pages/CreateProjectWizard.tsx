@@ -25,7 +25,11 @@ export const CreateProjectWizard: React.FC = () => {
   const [heightFt, setHeightFt] = useState<number>(9);
 
   useEffect(() => {
-    apiService.getClients().then(setClients);
+    apiService.getClients().then((loaded: Client[]) => {
+      setClients(loaded);
+      // The state default is a mock id; adopt a real client so the foreign key is valid.
+      setSelectedClientId((current) => (loaded.some((c: Client) => c.id === current) ? current : loaded[0]?.id ?? current));
+    });
   }, []);
 
   const handleStep1Submit = (e: React.FormEvent) => {

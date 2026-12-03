@@ -34,7 +34,8 @@ import { Scene3D } from '../components/studio/Scene3D';
 import { RealisticRenderModal } from '../components/studio/RealisticRenderModal';
 import { PhotoReconstructionPanel } from '../components/studio/PhotoReconstructionPanel';
 import { StudioAICoach } from '../components/studio/StudioAICoach';
-import { analyzeLayout, clampAndSnap, collisionIds, walkabilityCells } from '../utils/layout3d';
+import { analyzeLayout, clampAndSnap, collisionIds, walkabilityCells, wallPlacement } from '../utils/layout3d';
+import { useDataModeStore } from '../stores/useDataModeStore';
 
 export const DesignStudioPage: React.FC = () => {
   const navigate = useNavigate();
@@ -84,6 +85,7 @@ export const DesignStudioPage: React.FC = () => {
   const [predictedCost, setPredictedCost] = useState<number | null>(null);
   const [costRange, setCostRange] = useState<{ min: number; max: number } | null>(null);
   const [costSource, setCostSource] = useState<'ai' | 'local' | null>(null);
+  const isFallback = useDataModeStore((state) => state.isFallback);
 
   const canvasContainerRef = useRef<HTMLDivElement>(null);
   const selectedItem = items.find((i) => i.id === selectedItemId);
@@ -231,12 +233,13 @@ export const DesignStudioPage: React.FC = () => {
 
   // Add on click fallback
   const handleAddDirect = (itemData: FurnitureCatalogItem) => {
+    const onWall = wallPlacement(itemData.categoryName || '', itemData.name, itemData.defaultWidthFt, itemData.defaultHeightFt, items, lengthFt, widthFt);
     const newId = addItem({
       furnitureItemId: itemData.id,
       name: itemData.name,
       category: itemData.categoryName,
-      x: Math.max(0.5, lengthFt / 2 - itemData.defaultWidthFt / 2),
-      y: Math.max(0.5, widthFt / 2 - itemData.defaultHeightFt / 2),
+      x: onWall?.x ?? Math.max(0.5, lengthFt / 2 - itemData.defaultWidthFt / 2),
+      y: onWall?.y ?? Math.max(0.5, widthFt / 2 - itemData.defaultHeightFt / 2),
       rotation: 0,
       widthFt: itemData.defaultWidthFt,
       heightFt: itemData.defaultHeightFt,
@@ -495,7 +498,13 @@ export const DesignStudioPage: React.FC = () => {
       </div>
 
       {/* Main 3-Column Studio Grid */}
-      <div className={`grid grid-cols-1 gap-4 items-start min-h-[620px] ${isImmersive ? 'lg:grid-cols-1' : 'lg:grid-cols-12'}`}>
+      {isFallback && (
+        <div role="status" className="border border-brass/50 bg-brass-soft/50 px-3 py-2 text-xs text-ink">
+          Local fallback mode — data is stored in this browser and is not saved to the server.
+        </div>
+      )}
+
+      <div className={`grid grid-cols-1 gap-3 items-start min-h-[calc(100vh-8rem)] ${isImmersive ? 'lg:grid-cols-1' : 'lg:grid-cols-12'}`}>
         
         {/* Left Panel: Furniture Palette */}
         {!isImmersive && (

@@ -2,9 +2,21 @@ import { PrismaClient, RoleName, LeadStatus, LeadSource, ProjectType, ProjectSta
 import bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
+const DEMO_QUOTE_NUMBER = 'ROTH-2024-0012';
 
 async function main() {
   console.log('🌱 Seeding AI Interior Planner database...');
+
+  // The sample quotation is uniquely numbered. If it exists, this database has
+  // already received the complete demo fixture set, so avoid duplicating records.
+  const existingDemoQuotation = await prisma.quotation.findUnique({
+    where: { quoteNumber: DEMO_QUOTE_NUMBER },
+    select: { id: true },
+  });
+  if (existingDemoQuotation) {
+    console.log('✅ Demo data already seeded; skipping duplicate fixture creation.');
+    return;
+  }
 
   // ─── Users ───────────────────────────────────────────────────────
   const adminHash = await bcrypt.hash('admin123', 10);
@@ -297,7 +309,7 @@ async function main() {
   // ─── Quotation ────────────────────────────────────────────────────
   const quotation = await prisma.quotation.create({
     data: {
-      quoteNumber: 'ROTH-2024-0012',
+      quoteNumber: DEMO_QUOTE_NUMBER,
       projectId: proj1.id,
       clientId: client1.id,
       createdById: estimator.id,

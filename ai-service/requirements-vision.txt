@@ -1,0 +1,4 @@
+# Optional: real photo analysis (SegFormer on ADE20K). Adds roughly 1 GB to the image.
+# CPU torch: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+transformers>=4.45
+pillow

@@ -124,7 +124,7 @@ export const EvaluationPage: React.FC = () => {
         <div>
           <p className="font-bold text-primary uppercase tracking-wider text-[11px]">Benchmark Methodology</p>
           <p className="mt-1 leading-relaxed text-slate-600">
-            Metrics are calculated using live geometric collision kernels (<code className="bg-white/80 px-1 py-0.5 rounded border border-indigo-200 text-primary">layout3d.analyzeLayout</code>) and the constraint layout optimizer (<code className="bg-white/80 px-1 py-0.5 rounded border border-indigo-200 text-primary">aiService.localOptimize</code>). Results evaluate real-time geometric separation and circulation paths.
+            Metrics are calculated using live geometric collision kernels (<code className="bg-white/80 px-1 py-0.5 rounded border border-indigo-200 text-primary">layout3d.analyzeLayout</code>) and the constraint layout optimizer (<code className="bg-white/80 px-1 py-0.5 rounded border border-indigo-200 text-primary">layoutAnnealer.annealLayout</code>). Results evaluate real-time geometric separation and circulation paths.
           </p>
         </div>
       </div>
