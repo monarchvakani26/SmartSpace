@@ -47,4 +47,21 @@
 - **Change:** added `frontend/src/utils/layoutAnnealer.ts` (simulated annealing over position and 0/90 degree rotation against an explicit objective) and an equal-budget random-search baseline. The evaluation now runs four strategies with paired bootstrap confidence intervals over seeds 1-5.
 - **Result (seed 42, 200 rooms):** mean collisions 5.77 (unoptimized), 5.50 (greedy), 1.68 (random search), 0.57 (annealing); collision-free rooms 10%, 33%, 55%, 77%. See `docs/evaluation/summary.md`.
 - **Wiring:** `aiService.optimize` now runs the annealer in the browser; the Python `/optimize-layout` endpoint is no longer on the studio path and still uses the greedy method.
-- **Known issue:** `npm test` (vitest 4.1.12 with vite 8.2.1) fails for every test file, including a two-line test, with "Cannot read properties of undefined (reading 'config')". It is an install/tooling problem, not a test failure. The annealer assertions in `layoutAnnealer.test.ts` were checked with a temporary tsx script instead.
+- **Test runner note:** vitest fails with "Cannot read properties of undefined (reading 'config')" when it is started from a path whose drive letter is lowercase (for example `cd /c/Users/...` in Git Bash). Starting from `C:/Users/...` (PowerShell, VS Code terminal, or `cd "C:/..."`) works: 14/14 frontend and 11/11 backend tests pass.
+
+## Collision handling in the studio
+
+- **Drag:** `resolvePlacement` (`layout3d.ts`) refuses a furniture move that would run into a new obstacle (other furniture, a door's 1 ft approach zone, or a window behind furniture taller than 3 ft). The item slides along one axis or stays put. Obstacles it already overlaps do not block it, so a bad layout can always be dragged clear. Doors and windows only clamp to the room.
+- **Score:** `analyzeLayout` now also counts tall furniture blocking a window (10 points each). This changes the 0-100 score slightly (annealing mean 61.96 to 61.86 on seed 42); collision counts are unchanged. Earlier scoring weights are otherwise the same.
+- **Checked** with a temporary tsx script (vitest does not run in this install), not in the browser.
+
+## Security hardening (backend + login)
+
+- **JWT secret:** removed the `'secret'` fallback. `config.ts` refuses a missing or publicly known secret (including the old compose placeholder) when `NODE_ENV=production`; in development it uses a random per-process secret and warns.
+- **CORS:** an explicit allowlist from `CORS_ORIGINS` (default: local dev origins). Wildcards are ignored.
+- **Authorization:** designers can only list, read, edit or delete projects, rooms, layouts, layout items and quotations of their own projects; other roles keep cross-project access. Unauthorized access answers 404 so IDs cannot be probed. Clients, leads, orders and inventory are still shared by all staff.
+- **Validation:** Zod schemas on login, project create/update, room create and layout save. Login is limited to 10 attempts per minute per IP (in memory, single server).
+- **Login bug fixed:** the frontend swallowed every login error and then signed in as admin with a fake token, including for a wrong password. It now falls back only when the server is unreachable and only in development builds.
+- **Demo credentials:** the login form is prefilled only in development builds.
+- **Bundle:** pages are lazy-loaded; the entry script is about 300 KB instead of a single 2.2 MB file.
+- **Tests:** `backend/src/security.test.ts` covers secret handling, CORS list, ownership rules, validation and the rate limiter. There is still no HTTP-level integration test against a database.

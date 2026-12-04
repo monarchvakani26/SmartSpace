@@ -2,6 +2,7 @@ import { Router, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth.middleware';
 import { generateItemList } from '../services/costing.service';
+import { projectIdOfLayout, projectScope, requireProjectAccess } from '../middleware/ownership';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -14,10 +15,10 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     const skip = (page - 1) * limit;
     const [quotations, total] = await Promise.all([
       prisma.quotation.findMany({
-        skip, take: limit, orderBy: { createdAt: 'desc' },
+        where: { project: projectScope(req.user) }, skip, take: limit, orderBy: { createdAt: 'desc' },
         include: { project: { select: { name: true } }, client: { select: { name: true } } },
       }),
-      prisma.quotation.count(),
+      prisma.quotation.count({ where: { project: projectScope(req.user) } }),
     ]);
     res.json({ data: quotations, total, page, limit, pages: Math.ceil(total / limit) });
   } catch { res.status(500).json({ error: 'Failed to fetch quotations' }); }
@@ -31,6 +32,7 @@ router.post('/generate', async (req: AuthRequest, res: Response): Promise<void> 
       res.status(400).json({ error: 'roomLayoutId, projectId, clientId required' });
       return;
     }
+    if (!(await requireProjectAccess(req, res, projectId))) return;
 
     const breakdown = await generateItemList(roomLayoutId, { profitMargin, discount, contingency, applyGst });
 
@@ -88,7 +90,10 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         createdBy: { select: { name: true, email: true } },
       },
     });
-    if (!quotation) { res.status(404).json({ error: 'Quotation not found' }); return; }
+    if (!quotation || !(await requireProjectAccess(req, res, quotation.projectId))) {
+      if (!quotation) res.status(404).json({ error: 'Quotation not found' });
+      return;
+    }
     res.json(quotation);
   } catch { res.status(500).json({ error: 'Failed to fetch quotation' }); }
 });
@@ -97,6 +102,9 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
 router.patch('/:id/status', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { status } = req.body;
+    const existing = await prisma.quotation.findUnique({ where: { id: req.params.id }, select: { projectId: true } });
+    if (!existing) { res.status(404).json({ error: 'Quotation not found' }); return; }
+    if (!(await requireProjectAccess(req, res, existing.projectId))) return;
     const q = await prisma.quotation.update({ where: { id: req.params.id }, data: { status } });
     res.json(q);
   } catch { res.status(500).json({ error: 'Failed to update status' }); }
@@ -106,6 +114,7 @@ router.patch('/:id/status', async (req: AuthRequest, res: Response): Promise<voi
 router.post('/preview-cost', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { roomLayoutId, profitMargin, discount, contingency, applyGst } = req.body;
+    if (!(await requireProjectAccess(req, res, await projectIdOfLayout(roomLayoutId)))) return;
     const breakdown = await generateItemList(roomLayoutId, { profitMargin, discount, contingency, applyGst });
     res.json(breakdown);
   } catch (err) { console.error(err); res.status(500).json({ error: 'Failed to compute cost' }); }

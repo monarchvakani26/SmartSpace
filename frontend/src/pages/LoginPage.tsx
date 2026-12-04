@@ -8,8 +8,8 @@ import toast from 'react-hot-toast';
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { login } = useAuthStore();
-  const [email, setEmail] = useState('admin@aiinteriorplanner.com');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState(import.meta.env.DEV ? 'admin@aiinteriorplanner.com' : '');
+  const [password, setPassword] = useState(import.meta.env.DEV ? 'admin123' : '');
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);

@@ -1,0 +1,46 @@
+[33mcommit a098a357e069166b70d4b2821186cb76ff0e7635[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: Harsh <harshsolanki2203@gmail.com>
+Date:   Sat Oct 17 21:08:52 2026 +0530
+
+    refactor: update README and enhance AI service functionality
+    - Renamed project from "AI Interior Planner" to "SmartSpace" for better branding.
+    - Revised README to clarify project scope, features, and architecture.
+    - Improved health check endpoint to include cost model loading status and detailed engine descriptions.
+    - Enhanced cost prediction model training process with synthetic data generation.
+    - Updated frontend components for improved user experience and navigation, including new evaluation and evidence sections.
+    - Refined AI coach messaging to better communicate functionality and methods used.
+
+[33mcommit 5ade23df629f9d3294030714b89fe55c3f750974[m
+Author: Harsh <harshsolanki2203@gmail.com>
+Date:   Sat Oct 17 20:37:16 2026 +0530
+
+    feat: enhance scene analysis and layout optimization features
+    - Introduced _approximate_scene function for generating editable footprints based on user-provided reference width and room type.
+    - Updated scene_analysis endpoint to utilize the new function, improving response with approximate scene data.
+    - Added spatial analysis capabilities in the rooms route to detect collisions and boundary violations.
+    - Enhanced the frontend with a new AI coach component for guiding users through layout optimization and furnishing suggestions.
+    - Updated UI elements for better user experience and visual consistency across the application.
+
+[33mcommit ecde7c6bdb5c5a85d41bb3afa22652fbb06059a3[m
+Author: Harsh <harshsolanki2203@gmail.com>
+Date:   Mon Aug 24 12:29:21 2026 +0530
+
+    feat: add interactive 2D and 3D design workspace
+
+[33mcommit ad5489593d2b67fe9da0b0550c24aeacf043ad83[m
+Author: Harsh <harshsolanki2203@gmail.com>
+Date:   Sat Aug 22 22:28:01 2026 +0530
+
+    added3d resturuting
+
+[33mcommit 77bc172175e409f7571e0130dc8829b32b2d0407[m
+Author: Harsh <harshsolanki2203@gmail.com>
+Date:   Thu Aug 20 15:30:54 2026 +0530
+
+    added 3d layer
+
+[33mcommit af259e5454f15aeb546161a8b4bf80c7fb68da2a[m
+Author: Monarch Vakani <monarchvakani26@gmail.com>
+Date:   Mon Aug 17 23:04:01 2026 +0530
+
+    Initial commit: AI Interior Planner & Design Studio platform

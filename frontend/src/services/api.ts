@@ -380,8 +380,11 @@ export const apiService = {
     try {
       const res = await apiClient.post('/auth/login', { email, password: _password });
       return res.data;
-    } catch {
-      // Fallback auth
+    } catch (err) {
+      // If the server answered (wrong password, rate limit, validation), that is the real result: never fall back.
+      if (axios.isAxiosError(err) && err.response) throw err;
+      // Offline mock login exists for local development only and is compiled out of production builds.
+      if (!import.meta.env.DEV) throw err;
       const user: User = {
         id: 'u-1',
         name: email.includes('admin') ? 'Rajesh Kumar' : 'Amit Verma',

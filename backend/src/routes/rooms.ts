@@ -1,6 +1,8 @@
 import { Router, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth.middleware';
+import { projectIdOfLayout, projectIdOfLayoutItem, projectIdOfRoom, requireProjectAccess } from '../middleware/ownership';
+import { layoutPatchSchema, roomCreateSchema, validate } from '../validation';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -25,10 +27,10 @@ function spatialAnalysis(items: PlanItem[], length: number, width: number) {
 }
 
 // Create room for a project
-router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/', validate(roomCreateSchema), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { name, type, projectId, length, width, height } = req.body;
-    if (!projectId || !length || !width) { res.status(400).json({ error: 'projectId, length, width required' }); return; }
+    if (!(await requireProjectAccess(req, res, projectId))) return;
     const room = await prisma.room.create({
       data: {
         name: name || `${type || 'Bedroom'} 1`,
@@ -45,6 +47,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
 // GET room with layout
 router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    if (!(await requireProjectAccess(req, res, await projectIdOfRoom(req.params.id)))) return;
     const room = await prisma.room.findUnique({
       where: { id: req.params.id },
       include: { layouts: { where: { isActive: true }, include: { items: { include: { furnitureItem: { include: { category: true } } } } } } },
@@ -55,8 +58,9 @@ router.get('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
 });
 
 // Update room dimensions
-router.patch('/:id/layout', async (req: AuthRequest, res: Response): Promise<void> => {
+router.patch('/:id/layout', validate(layoutPatchSchema), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    if (!(await requireProjectAccess(req, res, await projectIdOfRoom(req.params.id)))) return;
     const { length, width, height, items } = req.body;
     const room = await prisma.room.findUnique({ where: { id: req.params.id }, include: { layouts: { where: { isActive: true } } } });
     if (!room) { res.status(404).json({ error: 'Room not found' }); return; }
@@ -97,6 +101,7 @@ router.patch('/:id/layout', async (req: AuthRequest, res: Response): Promise<voi
 // Update a single layout item (customizations)
 router.patch('/layout-item/:itemId', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    if (!(await requireProjectAccess(req, res, await projectIdOfLayoutItem(req.params.itemId)))) return;
     const { x, y, rotation, widthFt, heightFt, customizations } = req.body;
     const item = await prisma.layoutItem.update({
       where: { id: req.params.itemId },
@@ -109,6 +114,7 @@ router.patch('/layout-item/:itemId', async (req: AuthRequest, res: Response): Pr
 // Rule-based analysis remains available without optional AI models and always uses persisted layout data.
 router.post('/:id/analyze', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    if (!(await requireProjectAccess(req, res, await projectIdOfLayout(req.params.id)))) return;
     const layout = await prisma.roomLayout.findUnique({ where: { id: req.params.id }, include: { items: { include: { furnitureItem: { include: { category: true } } } } } });
     if (!layout) { res.status(404).json({ error: 'Layout not found' }); return; }
     res.json(spatialAnalysis(layout.items, layout.length, layout.width));
@@ -117,6 +123,7 @@ router.post('/:id/analyze', async (req: AuthRequest, res: Response): Promise<voi
 
 router.post('/:id/apply-suggestion', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
+    if (!(await requireProjectAccess(req, res, await projectIdOfLayout(req.params.id)))) return;
     const layout = await prisma.roomLayout.findUnique({ where: { id: req.params.id }, include: { items: { include: { furnitureItem: { include: { category: true } } } } } });
     if (!layout) { res.status(404).json({ error: 'Layout not found' }); return; }
     const analysis = spatialAnalysis(layout.items, layout.length, layout.width);

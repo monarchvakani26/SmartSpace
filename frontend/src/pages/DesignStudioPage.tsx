@@ -34,7 +34,7 @@ import { Scene3D } from '../components/studio/Scene3D';
 import { RealisticRenderModal } from '../components/studio/RealisticRenderModal';
 import { PhotoReconstructionPanel } from '../components/studio/PhotoReconstructionPanel';
 import { StudioAICoach } from '../components/studio/StudioAICoach';
-import { analyzeLayout, clampAndSnap, collisionIds, walkabilityCells, wallPlacement } from '../utils/layout3d';
+import { analyzeLayout, clampAndSnap, collisionIds, walkabilityCells, wallPlacement, resolvePlacement } from '../utils/layout3d';
 import { useDataModeStore } from '../stores/useDataModeStore';
 
 export const DesignStudioPage: React.FC = () => {
@@ -97,7 +97,7 @@ export const DesignStudioPage: React.FC = () => {
     const item = items.find(candidate => candidate.id === itemId);
     if (!item) return;
     const next = { ...item, ...updates };
-    const position = clampAndSnap(next, next.x, next.y, lengthFt, widthFt);
+    const position = resolvePlacement(items, item, next.x, next.y, lengthFt, widthFt);
     updateItem(itemId, { ...updates, ...position });
   };
 

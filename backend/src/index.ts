@@ -19,13 +19,19 @@ import ordersRouter from './routes/orders';
 import inventoryRouter from './routes/inventory';
 import usersRouter from './routes/users';
 import { authMiddleware } from './middleware/auth.middleware';
+import { allowedOrigins, jwtSecret } from './config';
 
 const app = express();
 const PORT = process.env.PORT || 4000;
+jwtSecret(); // fail fast in production if the secret is missing or a known default
+const origins = allowedOrigins();
 
 // Middleware
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-app.use(cors({ origin: '*', credentials: true }));
+app.use(cors({
+  origin: (origin, callback) => callback(null, !origin || origins.includes(origin)),
+  credentials: true,
+}));
 app.use(morgan('dev'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));

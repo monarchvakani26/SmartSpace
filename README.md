@@ -51,7 +51,7 @@ cd ai-service && pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 
-**Login:** `admin@aiinteriorplanner.com` / `admin123` (or mock login if API is down)
+**Login (development seed only):** `admin@aiinteriorplanner.com` / `admin123`. The form is prefilled only in dev builds, and the offline mock login exists only in dev builds. Change these accounts before any real deployment.
 
 ---
 
@@ -98,7 +98,7 @@ SmartSpace/
 
 ---
 
-## Default credentials
+## Default credentials (development seed only)
 
 | Role | Email | Password |
 |------|-------|----------|
@@ -106,6 +106,15 @@ SmartSpace/
 | Designer | designer@aiinteriorplanner.com | designer123 |
 
 ---
+
+## Configuration for deployment
+
+| Variable | Purpose |
+|----------|---------|
+| `JWT_SECRET` | **Required** when `NODE_ENV=production` (at least 16 characters, e.g. `openssl rand -hex 32`). Known defaults are rejected. |
+| `CORS_ORIGINS` | Comma-separated frontend origins allowed to call the API (default: localhost dev origins). |
+
+Designers can only access their own projects; other roles work across projects. See `docs/engineering-log.md` for the security notes and known limits.
 
 ## Academic one-liner
 

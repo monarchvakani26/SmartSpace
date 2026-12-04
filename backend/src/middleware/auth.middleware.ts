@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import { jwtSecret } from '../config';
 
 export interface AuthRequest extends Request {
   user?: { id: string; email: string; role: string; name: string };
@@ -13,7 +14,7 @@ export const authMiddleware = (req: AuthRequest, res: Response, next: NextFuncti
   }
   const token = authHeader.split(' ')[1];
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secret') as any;
+    const decoded = jwt.verify(token, jwtSecret()) as any;
     req.user = decoded;
     next();
   } catch {
