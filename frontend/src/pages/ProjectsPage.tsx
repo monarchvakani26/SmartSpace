@@ -88,13 +88,21 @@ export const ProjectsPage: React.FC = () => {
                     {project.updatedAt}
                   </td>
                   <td className="table-cell text-right">
-                    <Link
-                      to={`/projects/${project.id}/design`}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                    >
-                      <span>Design Studio</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
+                    <div className="inline-flex items-center gap-4">
+                      <Link
+                        to={`/projects/${project.id}/mobile-design`}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span>Phone editor</span>
+                      </Link>
+                      <Link
+                        to={`/projects/${project.id}/design`}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span>Design Studio</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
                   </td>
                 </tr>
               ))}

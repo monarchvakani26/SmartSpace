@@ -5,7 +5,9 @@ import {
 } from '../types';
 import { useDataModeStore } from '../stores/useDataModeStore';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
+// On a phone (or through a tunnel) "localhost" is the phone itself, so use the page's own origin; Vite proxies /api to the backend.
+const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (isLocalHost ? 'http://localhost:4000' : window.location.origin);
 
 export const apiClient = axios.create({
   baseURL: `${API_BASE_URL}/api`,

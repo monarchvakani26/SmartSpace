@@ -34,12 +34,15 @@ const navItems: NavItem[] = [
   { name: 'Reports', path: '/reports', icon: BarChart3 },
 ];
 
-export const Sidebar: React.FC = () => {
+export const Sidebar: React.FC<{ open?: boolean; onClose?: () => void }> = ({ open = false, onClose }) => {
   const location = useLocation();
   const { user, logout } = useAuthStore();
 
   return (
-    <aside className="w-[220px] min-h-screen bg-sidebar flex flex-col fixed left-0 top-0 bottom-0 z-30 select-none shadow-sidebar border-r border-slate-900/40">
+    <>
+    {/* Phones/tablets: the sidebar is a slide-in drawer; this dims the page behind it. */}
+    {open && <div className="fixed inset-0 z-30 bg-slate-900/50 lg:hidden" onClick={onClose} aria-hidden="true" />}
+    <aside className={`w-[240px] lg:w-[220px] h-[100dvh] bg-sidebar flex flex-col fixed left-0 top-0 bottom-0 z-40 lg:z-30 select-none shadow-sidebar border-r border-slate-900/40 transition-transform duration-200 ${open ? 'translate-x-0' : '-translate-x-full'} lg:translate-x-0`}>
       {/* Brand Header */}
       <div className="h-16 px-4 flex items-center gap-3 border-b border-slate-800/60">
         <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white shadow-md shadow-primary/30">
@@ -67,6 +70,7 @@ export const Sidebar: React.FC = () => {
             <Link
               key={item.name}
               to={item.path}
+              onClick={onClose}
               className={`flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-xs font-medium transition-all duration-150 group ${
                 isActive
                   ? 'bg-primary text-white shadow-md shadow-primary/25 font-semibold'
@@ -102,5 +106,6 @@ export const Sidebar: React.FC = () => {
         </div>
       </div>
     </aside>
+    </>
   );
 };

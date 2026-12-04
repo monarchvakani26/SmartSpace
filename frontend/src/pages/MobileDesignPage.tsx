@@ -7,6 +7,8 @@ import {
   Box,
   Check,
   Copy,
+  Eye,
+  Glasses,
   Loader2,
   Plus,
   RefreshCw,
@@ -82,6 +84,8 @@ export const MobileDesignPage: React.FC = () => {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [viewMode, setViewMode] = useState<MobileViewMode>('3d');
   const [gyroActive, setGyroActive] = useState(false);
+  const [vr, setVr] = useState(false);
+  const [gaze, setGaze] = useState(0);
   const [saving, setSaving] = useState(false);
   const [savedSig, setSavedSig] = useState<string>('');
 
@@ -263,6 +267,32 @@ export const MobileDesignPage: React.FC = () => {
     }, 1500);
   };
 
+  const exitVr = useCallback(() => {
+    setVr(false);
+    setGaze(0);
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    try { screen.orientation?.unlock?.(); } catch { /* not supported */ }
+  }, []);
+
+  const enterVr = async () => {
+    setViewMode('walk');
+    selectItem(null);
+    setPending(null);
+    try { await document.documentElement.requestFullscreen?.(); } catch { /* iOS Safari: stays in-page */ }
+    try { await (screen.orientation as unknown as { lock?: (o: string) => Promise<void> })?.lock?.('landscape'); } catch { /* needs fullscreen; user can rotate manually */ }
+    setVr(true);
+    if (!gyroActive) await toggleGyro();
+    toast('Put the phone in your headset. Look at furniture for 1.5 s to select it, at the floor for 2 s to walk.', { ...toastOpts, duration: 5000, icon: '🥽' });
+  };
+
+  // Leaving fullscreen (back gesture, Esc) also leaves VR.
+  useEffect(() => {
+    if (!vr) return;
+    const onFs = () => { if (!document.fullscreenElement) exitVr(); };
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, [vr, exitVr]);
+
   // ─── Render ───
   if (loadState === 'loading') {
     return (
@@ -295,12 +325,20 @@ export const MobileDesignPage: React.FC = () => {
     );
   }
 
+  const gazeColor = gaze >= 1 ? '#22c55e' : '#ffffff';
+  const reticle = (leftPct: string) => (
+    <div className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ left: leftPct }}>
+      <div className="h-7 w-7 rounded-full" style={{ background: `conic-gradient(${gazeColor} ${gaze * 360}deg, rgba(255,255,255,0.25) 0deg)`, WebkitMask: 'radial-gradient(circle, transparent 9px, #000 10px)', mask: 'radial-gradient(circle, transparent 9px, #000 10px)' }} />
+      <div className="absolute left-1/2 top-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
+    </div>
+  );
+
   const scoreColor = analysis.score >= 80 ? 'bg-emerald-500' : analysis.score >= 50 ? 'bg-amber-500' : 'bg-red-500';
 
   return (
     <div className="fixed inset-0 flex flex-col bg-slate-950 text-white overscroll-none select-none" style={{ height: '100dvh' }}>
       {/* Header */}
-      <header className="flex items-center gap-1 px-1.5 h-14 shrink-0 bg-slate-900 border-b border-white/10 pt-[env(safe-area-inset-top)] box-content">
+      {!vr && <header className="flex items-center gap-1 px-1.5 h-14 shrink-0 bg-slate-900 border-b border-white/10 pt-[env(safe-area-inset-top)] box-content">
         <button type="button" onClick={goBack} aria-label="Back to projects" className="w-11 h-11 flex items-center justify-center rounded-xl active:bg-white/10">
           <ArrowLeft className="w-5 h-5" />
         </button>
@@ -318,7 +356,7 @@ export const MobileDesignPage: React.FC = () => {
         <button type="button" onClick={() => void saveLayout()} disabled={saving} aria-label="Save layout" className={`w-11 h-11 flex items-center justify-center rounded-xl ${dirty ? 'bg-primary' : 'bg-white/10'} disabled:opacity-60`}>
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : dirty ? <Save className="w-5 h-5" /> : <Check className="w-5 h-5" />}
         </button>
-      </header>
+      </header>}
 
       {/* 3D scene + overlays */}
       <div className="relative flex-1 min-h-0">
@@ -332,6 +370,8 @@ export const MobileDesignPage: React.FC = () => {
             invalidIds={issues.invalidIds}
             viewMode={viewMode}
             gyroActive={gyroActive}
+            vr={vr}
+            onGaze={setGaze}
             placing={!!pending}
             onSelect={onSelect}
             onPreview={onPreview}
@@ -341,13 +381,22 @@ export const MobileDesignPage: React.FC = () => {
           />
         </Suspense>
 
-        {isFallback && (
+        {vr && (
+          <>
+            {reticle('25%')}
+            {reticle('75%')}
+            <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-black" />
+            <button type="button" onClick={exitVr} aria-label="Exit VR" className="absolute left-1/2 top-2 -translate-x-1/2 rounded-full bg-black/60 p-2 text-white"><X className="w-4 h-4" /></button>
+          </>
+        )}
+
+        {!vr && isFallback && (
           <div className="absolute left-2 top-2 right-2 rounded-lg bg-amber-500/90 px-3 py-1.5 text-[11px] font-semibold text-slate-900">
             Offline mode: changes are kept on this device and not sent to the server.
           </div>
         )}
 
-        {pending && (
+        {!vr && pending && (
           <div className="absolute left-2 right-2 top-2 z-10 flex items-center gap-2 rounded-xl bg-primary px-3 py-2 shadow-lg" style={{ top: isFallback ? 44 : 8 }}>
             <p className="flex-1 text-xs font-semibold leading-snug">Tap the floor to place <span className="font-bold">{pending.name}</span></p>
             <button type="button" onClick={() => placeCatalogItem(pending)} className="rounded-lg bg-white/20 px-2.5 py-2 text-[11px] font-bold active:bg-white/30">Centre</button>
@@ -355,7 +404,7 @@ export const MobileDesignPage: React.FC = () => {
           </div>
         )}
 
-        {items.length === 0 && !pending && (
+        {!vr && items.length === 0 && !pending && (
           <div className="absolute inset-x-6 top-1/3 flex flex-col items-center gap-3 rounded-2xl bg-slate-900/85 p-5 text-center backdrop-blur">
             <Box className="w-8 h-8 text-slate-400" />
             <p className="text-sm text-slate-200">This room is empty. Add your first piece of furniture.</p>
@@ -366,7 +415,7 @@ export const MobileDesignPage: React.FC = () => {
         )}
 
         {/* Placement feedback */}
-        <div className="absolute inset-x-2 bottom-2 z-10">
+        {!vr && <div className="absolute inset-x-2 bottom-2 z-10">
           {selected ? (
             <div className={`rounded-xl px-3 py-2.5 shadow-lg backdrop-blur ${selectedIssues.length ? 'bg-red-600/90' : 'bg-emerald-600/90'}`} role="status">
               <div className="flex items-start gap-2">
@@ -391,11 +440,11 @@ export const MobileDesignPage: React.FC = () => {
               {items.length ? 'Layout is valid. Tap furniture to edit it, drag to move, twist two fingers to rotate.' : 'Empty room'}
             </div>
           )}
-        </div>
+        </div>}
       </div>
 
       {/* Toolbars */}
-      <footer className="shrink-0 bg-slate-900 border-t border-white/10 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] space-y-1">
+      {!vr && <footer className="shrink-0 bg-slate-900 border-t border-white/10 px-1.5 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] space-y-1">
         {selected && (
           <div className="flex gap-1 rounded-xl bg-white/5 p-0.5">
             <ToolButton label="Rotate 90°" icon={<RotateCw className="w-5 h-5" />} onClick={rotateSelected} />
@@ -407,10 +456,12 @@ export const MobileDesignPage: React.FC = () => {
         <div className="flex gap-1">
           <ToolButton label="Add" icon={<Plus className="w-5 h-5" />} onClick={() => setSheetOpen(true)} active />
           <ToolButton label={viewMode === '3d' ? '2D view' : '3D view'} icon={viewMode === '3d' ? <Square className="w-5 h-5" /> : <Box className="w-5 h-5" />} onClick={() => setViewMode((v) => (v === '3d' ? '2d' : '3d'))} />
+          <ToolButton label="Walk-in" icon={<Eye className="w-5 h-5" />} onClick={() => setViewMode((v) => (v === 'walk' ? '3d' : 'walk'))} active={viewMode === 'walk'} />
+          <ToolButton label="VR" icon={<Glasses className="w-5 h-5" />} onClick={() => void enterVr()} />
           <ToolButton label="Gyro view" icon={<Smartphone className="w-5 h-5" />} onClick={() => void toggleGyro()} active={gyroActive} />
           <ToolButton label="Reset" icon={<RotateCcw className="w-5 h-5" />} onClick={() => void resetLayout()} />
         </div>
-      </footer>
+      </footer>}
 
       <CatalogSheet
         open={sheetOpen}

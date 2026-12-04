@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Home, Menu } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { useLayoutStore } from '../../stores/useLayoutStore';
@@ -6,6 +7,10 @@ import { useLayoutStore } from '../../stores/useLayoutStore';
 export const AppLayout: React.FC = () => {
   const location = useLocation();
   const { isImmersive, setImmersive } = useLayoutStore();
+  const [navOpen, setNavOpen] = useState(false);
+
+  // Close the phone drawer after every navigation.
+  useEffect(() => { setNavOpen(false); }, [location.pathname]);
 
   const isStudio =
     location.pathname.includes('/design') ||
@@ -45,13 +50,21 @@ export const AppLayout: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#F5F6FA] flex">
-      <Sidebar />
-      <main className="flex-1 ml-[220px] min-w-0 flex flex-col min-h-screen">
+      <Sidebar open={navOpen} onClose={() => setNavOpen(false)} />
+      <main className="flex-1 lg:ml-[220px] min-w-0 flex flex-col min-h-screen">
+        {/* Phone/tablet top bar */}
+        <header className="lg:hidden sticky top-0 z-20 flex items-center gap-3 h-14 px-3 bg-sidebar text-white border-b border-slate-800/60 pt-[env(safe-area-inset-top)] box-content">
+          <button type="button" onClick={() => setNavOpen(true)} aria-label="Open menu" className="w-11 h-11 -ml-1 flex items-center justify-center rounded-xl active:bg-white/10">
+            <Menu className="w-5 h-5" />
+          </button>
+          <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center"><Home className="w-4 h-4" /></div>
+          <span className="text-xs font-black tracking-wider uppercase">SmartSpace</span>
+        </header>
         <div
           className={
             isStudio
-              ? 'flex-1 p-4 md:p-6 w-full'
-              : 'flex-1 p-6 md:p-8 max-w-[1600px] w-full mx-auto'
+              ? 'flex-1 p-3 sm:p-4 md:p-6 w-full'
+              : 'flex-1 p-3 sm:p-5 lg:p-8 max-w-[1600px] w-full mx-auto'
           }
         >
           <Outlet />

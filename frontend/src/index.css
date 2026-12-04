@@ -118,7 +118,7 @@
 }
 
 .table-header {
-  padding: 0.75rem 1rem;
+  padding: 0.75rem 0.75rem;
   text-align: left;
   font-size: 0.75rem;
   font-weight: 700;
@@ -130,7 +130,7 @@
 }
 
 .table-cell {
-  padding: 0.875rem 1rem;
+  padding: 0.75rem 0.75rem;
   font-size: 0.875rem;
   color: #334155;
   white-space: nowrap;
@@ -184,4 +184,17 @@ dialog::backdrop {
   overscroll-behavior: contain;
   background: rgba(15, 22, 41, 0.72);
   backdrop-filter: blur(4px);
+}
+
+/* Phones: 16px inputs stop iOS Safari zooming the page on focus; keep tap targets comfortable. */
+@media (max-width: 640px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+  .btn-primary,
+  .btn-outline {
+    min-height: 44px;
+  }
 }

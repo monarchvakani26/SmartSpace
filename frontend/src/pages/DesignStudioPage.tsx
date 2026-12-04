@@ -498,6 +498,10 @@ export const DesignStudioPage: React.FC = () => {
       </div>
 
       {/* Main 3-Column Studio Grid */}
+      <div className="lg:hidden flex items-center gap-3 rounded-xl bg-primary/10 border border-primary/20 px-3 py-2.5 text-xs text-slate-700">
+        <p className="flex-1">This is the desktop studio. On a phone, the touch editor is easier to use.</p>
+        <button type="button" onClick={() => navigate(`/projects/${id}/mobile-design`)} className="shrink-0 rounded-lg bg-primary px-3 py-2 font-bold text-white">Open phone editor</button>
+      </div>
       {isFallback && (
         <div role="status" className="border border-brass/50 bg-brass-soft/50 px-3 py-2 text-xs text-ink">
           Local fallback mode — data is stored in this browser and is not saved to the server.
