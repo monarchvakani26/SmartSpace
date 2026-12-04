@@ -8,11 +8,8 @@ import {
   FileText, 
   ShoppingCart, 
   Package, 
-  Truck, 
-  CheckSquare, 
   BarChart3, 
   FlaskConical,
-  Settings, 
   Home,
   LogOut,
   type LucideIcon
@@ -33,11 +30,8 @@ const navItems: NavItem[] = [
   { name: 'Quotations', path: '/quotations', icon: FileText },
   { name: 'Orders', path: '/orders', icon: ShoppingCart },
   { name: 'Inventory', path: '/inventory', icon: Package },
-  { name: 'AI Benchmarks', path: '/evaluation', icon: FlaskConical },
+  { name: 'Optimizer Benchmarks', path: '/evaluation', icon: FlaskConical },
   { name: 'Reports', path: '/reports', icon: BarChart3 },
-  { name: 'Vendors', path: '/vendors', icon: Truck },
-  { name: 'Tasks', path: '/tasks', icon: CheckSquare },
-  { name: 'Settings', path: '/settings', icon: Settings },
 ];
 
 export const Sidebar: React.FC = () => {
@@ -56,7 +50,7 @@ export const Sidebar: React.FC = () => {
             SMARTSPACE
           </span>
           <span className="text-[10px] font-semibold tracking-widest text-primary-300 uppercase leading-tight">
-            AI STUDIO
+            DESIGN STUDIO
           </span>
         </div>
       </div>

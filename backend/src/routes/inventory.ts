@@ -1,6 +1,7 @@
 import { Router, Response } from 'express';
 import { PrismaClient } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth.middleware';
+import { inventoryCreateSchema, validate } from '../validation';
 
 const router = Router();
 const prisma = new PrismaClient();
@@ -18,10 +19,10 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
   } catch { res.status(500).json({ error: 'Failed to fetch inventory' }); }
 });
 
-router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
+router.post('/', validate(inventoryCreateSchema), async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { name, category, unit, stock, unitPrice, reorderLevel } = req.body;
-    const item = await prisma.inventory.create({ data: { name, category, unit, stock: parseFloat(stock), unitPrice: parseFloat(unitPrice), reorderLevel: parseFloat(reorderLevel || 10) } });
+    const item = await prisma.inventory.create({ data: { name, category, unit, stock, unitPrice, reorderLevel: reorderLevel ?? 10 } });
     res.status(201).json(item);
   } catch { res.status(500).json({ error: 'Failed to add inventory item' }); }
 });

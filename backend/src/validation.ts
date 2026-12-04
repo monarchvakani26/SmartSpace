@@ -61,3 +61,12 @@ export const validate = (schema: z.ZodTypeAny) => (req: Request, res: Response, 
   req.body = result.data;
   next();
 };
+
+export const inventoryCreateSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  category: z.string().trim().min(1).max(100),
+  unit: z.string().trim().min(1).max(50),
+  stock: z.coerce.number().min(0).max(1e9),
+  unitPrice: z.coerce.number().min(0).max(1e9),
+  reorderLevel: z.coerce.number().min(0).max(1e9).optional(),
+});

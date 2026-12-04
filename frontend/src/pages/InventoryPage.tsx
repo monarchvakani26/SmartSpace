@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Package, Plus, Search, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Plus, Search, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { apiService } from '../services/api';
 import { InventoryItem } from '../types';
 import toast from 'react-hot-toast';
@@ -19,20 +19,25 @@ export const InventoryPage: React.FC = () => {
     apiService.getInventory().then(setItems);
   }, []);
 
-  const handleAddItem = (e: React.FormEvent) => {
+  const [saving, setSaving] = useState(false);
+
+  const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newItem: InventoryItem = {
-      id: 'inv-' + Date.now(),
-      name,
-      category,
-      unit,
-      stock,
-      unitPrice,
-    };
-    setItems([newItem, ...items]);
-    toast.success('Inventory item added');
-    setIsModalOpen(false);
-    setName('');
+    if (!name.trim()) { toast.error('Enter an item name'); return; }
+    if (stock < 0 || unitPrice < 0) { toast.error('Stock and price cannot be negative'); return; }
+    setSaving(true);
+    try {
+      const { item, persistedTo } = await apiService.createInventoryItem({ name: name.trim(), category, unit, stock, unitPrice });
+      setItems((current) => [item, ...current]);
+      toast.success(persistedTo === 'server' ? 'Inventory item saved' : 'Saved on this device only (server unreachable)');
+      setIsModalOpen(false);
+      setName('');
+    } catch (err) {
+      const detail = (err as { response?: { data?: { error?: string } } }).response?.data?.error;
+      toast.error(detail || 'Could not save inventory item');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const filteredItems = items.filter(i => 
@@ -203,7 +208,7 @@ export const InventoryPage: React.FC = () => {
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="btn-outline text-xs py-2">Cancel</button>
-                <button type="submit" className="btn-primary text-xs py-2">Save Item</button>
+                <button type="submit" disabled={saving} className="btn-primary text-xs py-2 disabled:opacity-60">{saving ? 'Saving…' : 'Save Item'}</button>
               </div>
             </form>
           </div>

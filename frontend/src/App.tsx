@@ -20,6 +20,7 @@ const InventoryPage = page(() => import('./pages/InventoryPage'), 'InventoryPage
 const ReportsPage = page(() => import('./pages/ReportsPage'), 'ReportsPage');
 const ClientsPage = page(() => import('./pages/ClientsPage'), 'ClientsPage');
 const EvaluationPage = page(() => import('./pages/EvaluationPage'), 'EvaluationPage');
+const MobileDesignPage = page(() => import('./pages/MobileDesignPage'), 'MobileDesignPage');
 import { useAuthStore } from './stores/useAuthStore';
 
 const LoginGate: React.FC = () => {
@@ -49,6 +50,8 @@ export const App: React.FC = () => {
 
         {/* Authenticated Layout */}
         <Route element={<ProtectedRoute />}>
+          {/* Full-screen phone editor: deliberately outside AppLayout so the desktop sidebar never renders on it. */}
+          <Route path="/projects/:id/mobile-design" element={<MobileDesignPage />} />
           <Route element={<AppLayout />}>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
             <Route path="/dashboard" element={<DashboardPage />} />
@@ -66,10 +69,6 @@ export const App: React.FC = () => {
             <Route path="/evaluation" element={<EvaluationPage />} />
             <Route path="/reports" element={<ReportsPage />} />
 
-            {/* Stubs for other menu items */}
-            <Route path="/vendors" element={<OrdersPage />} />
-            <Route path="/tasks" element={<DashboardPage />} />
-            <Route path="/settings" element={<DashboardPage />} />
           </Route>
         </Route>
 

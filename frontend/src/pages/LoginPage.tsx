@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { Home, Lock, Mail, Eye, EyeOff, Sparkles, ArrowRight } from 'lucide-react';
 import { useAuthStore } from '../stores/useAuthStore';
 import { apiService } from '../services/api';
@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useAuthStore();
   const [email, setEmail] = useState(import.meta.env.DEV ? 'admin@aiinteriorplanner.com' : '');
   const [password, setPassword] = useState(import.meta.env.DEV ? 'admin123' : '');
@@ -21,7 +22,8 @@ export const LoginPage: React.FC = () => {
       const res = await apiService.login(email, password);
       login(res.user, res.token);
       toast.success(`Welcome back, ${res.user.name}!`);
-      navigate('/dashboard');
+      const from = (location.state as { from?: string } | null)?.from;
+      navigate(from && from.startsWith('/') && from !== '/login' ? from : '/dashboard');
     } catch {
       toast.error('Invalid email or password');
     } finally {
@@ -43,10 +45,10 @@ export const LoginPage: React.FC = () => {
               </div>
               <div className="flex flex-col">
                 <span className="text-sm font-black tracking-wider text-slate-900 uppercase leading-none">
-                  AI INTERIOR
+                  SMARTSPACE
                 </span>
                 <span className="text-[11px] font-semibold tracking-widest text-primary uppercase leading-tight">
-                  PLANNER
+                  DESIGN STUDIO
                 </span>
               </div>
             </div>
@@ -158,7 +160,7 @@ export const LoginPage: React.FC = () => {
             <div className="absolute bottom-6 left-6 right-6 p-4 rounded-xl bg-white/15 backdrop-blur-md border border-white/20 text-white shadow-xl">
               <div className="flex items-center gap-2 mb-1 text-amber-300">
                 <Sparkles className="w-4 h-4" />
-                <span className="text-xs font-bold uppercase tracking-wider">AI Powered Studio</span>
+                <span className="text-xs font-bold uppercase tracking-wider">Design Studio</span>
               </div>
               <p className="text-sm font-medium leading-snug text-slate-100">
                 Parametric 2D to 3D room design, intelligent costing & seamless quotation workflow.

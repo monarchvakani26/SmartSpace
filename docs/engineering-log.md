@@ -46,7 +46,7 @@
 - **Problem:** the earlier evaluation showed the greedy separator barely reduced collisions (mean 5.77 to 5.50, worst case 27 to 36) and its "random" baseline was just the untouched input.
 - **Change:** added `frontend/src/utils/layoutAnnealer.ts` (simulated annealing over position and 0/90 degree rotation against an explicit objective) and an equal-budget random-search baseline. The evaluation now runs four strategies with paired bootstrap confidence intervals over seeds 1-5.
 - **Result (seed 42, 200 rooms):** mean collisions 5.77 (unoptimized), 5.50 (greedy), 1.68 (random search), 0.57 (annealing); collision-free rooms 10%, 33%, 55%, 77%. See `docs/evaluation/summary.md`.
-- **Wiring:** `aiService.optimize` now runs the annealer in the browser; the Python `/optimize-layout` endpoint is no longer on the studio path and still uses the greedy method.
+- **Wiring:** `aiService.optimize` now runs the annealer in the browser; the Python `/optimize-layout` endpoint (greedy) was dead code and has been removed; the greedy method remains in `layoutOptimizer.ts` only as an evaluation baseline.
 - **Test runner note:** vitest fails with "Cannot read properties of undefined (reading 'config')" when it is started from a path whose drive letter is lowercase (for example `cd /c/Users/...` in Git Bash). Starting from `C:/Users/...` (PowerShell, VS Code terminal, or `cd "C:/..."`) works: 14/14 frontend and 11/11 backend tests pass.
 
 ## Collision handling in the studio

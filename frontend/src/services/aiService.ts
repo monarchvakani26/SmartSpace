@@ -341,7 +341,7 @@ export const aiService = {
     walkway_clearance_ft?: number;
   }): Promise<OptimizeResult> {
     // Simulated annealing runs in the browser (~70 ms) and beats the server's greedy separator in
-    // docs/evaluation/summary.md, so the /optimize-layout endpoint is no longer on this path.
+    // docs/evaluation/summary.md, so the server-side greedy endpoint was removed.
     return annealOptimize(params.items, params.room_length_ft, params.room_width_ft);
   },
 

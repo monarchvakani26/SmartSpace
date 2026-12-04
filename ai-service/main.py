@@ -1,7 +1,7 @@
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-from typing import List, Optional, Dict, Any
+from typing import Optional
 from pathlib import Path
 import httpx
 import joblib
@@ -25,7 +25,7 @@ logger = logging.getLogger("smartspace.ai")
 
 app = FastAPI(
     title="AI Interior Planner — AI/ML Service",
-    description="Intelligent Furniture Recommendation, Constraint-Based Layout Optimization, and Regression Cost Prediction Engine",
+    description="Rule-based furniture recommendation, photo-to-plan analysis, cost regression and optional AI image rendering. Layout optimization runs in the browser (simulated annealing).",
     version="1.0.0"
 )
 
@@ -62,12 +62,6 @@ class CostPredictionRequest(BaseModel):
     item_count: int
     material_tier: str = "STANDARD"
     city: str = "Mumbai"
-
-class LayoutOptimizationRequest(BaseModel):
-    room_length_ft: float
-    room_width_ft: float
-    items: List[Dict[str, Any]]
-    walkway_clearance_ft: float = 2.5
 
 def _approximate_scene(reference_width_ft: Optional[float], room_hint: str = "BEDROOM"):
     """Return editable approximate footprints when depth/segmentation models are absent."""
@@ -163,7 +157,6 @@ def health_check():
         "framing": "Constraint-based spatial assist + optional cost regressor + external AI image-to-image render",
         "engines": {
             "recommend": "rules",
-            "optimize_layout": "heuristic-aabb",
             "predict_cost": "trained-pkl" if model_loaded else "heuristic-fallback",
             "scene_analysis": "segformer-ade20k" if vision_available()[0] else "approximate-photo-scale",
             "photorealistic_render": render_status["model"] or "unconfigured",
@@ -283,61 +276,4 @@ def predict_project_cost(req: CostPredictionRequest):
             "item_density": round(req.item_count / (area / 100), 2) if area else 0,
             "location": req.city
         }
-    }
-
-@app.post("/optimize-layout")
-def optimize_layout(req: LayoutOptimizationRequest):
-    """
-    Constraint-Based Layout Optimization Algorithm:
-    Fixes boundary overflows and separates overlapping furniture footprints.
-    """
-    issues = []
-    items = [{**item} for item in req.items]
-
-    for item in items:
-        x = float(item.get("x", 0) or 0)
-        y = float(item.get("y", 0) or 0)
-        w = float(item.get("widthFt", 3) or 3)
-        h = float(item.get("heightFt", 2) or 2)
-        if x + w > req.room_length_ft:
-            issues.append(f"Item '{item.get('name')}' exceeds right wall")
-            x = max(0.0, req.room_length_ft - w - 0.4)
-        if y + h > req.room_width_ft:
-            issues.append(f"Item '{item.get('name')}' exceeds bottom wall")
-            y = max(0.0, req.room_width_ft - h - 0.4)
-        item["x"] = round(max(0.0, x), 2)
-        item["y"] = round(max(0.0, y), 2)
-        item["widthFt"] = w
-        item["heightFt"] = h
-
-    def is_opening(item: Dict[str, Any]) -> bool:
-        label = f"{item.get('category', '')} {item.get('name', '')}".lower()
-        return "door" in label or "window" in label
-
-    for _ in range(4):
-        for i in range(len(items)):
-            for j in range(i + 1, len(items)):
-                a, b = items[i], items[j]
-                if is_opening(a) or is_opening(b):
-                    continue
-                ax, ay, aw, ah = a["x"], a["y"], a["widthFt"], a["heightFt"]
-                bx, by, bw, bh = b["x"], b["y"], b["widthFt"], b["heightFt"]
-                if not (ax < bx + bw and ax + aw > bx and ay < by + bh and ay + ah > by):
-                    continue
-                issues.append(f"'{a.get('name')}' overlaps '{b.get('name')}'")
-                shift_right = bx + bw + 0.5
-                shift_down = by + bh + 0.5
-                if shift_right + aw <= req.room_length_ft:
-                    a["x"] = round(shift_right, 2)
-                elif shift_down + ah <= req.room_width_ft:
-                    a["y"] = round(shift_down, 2)
-                else:
-                    a["x"] = round(max(0.0, req.room_length_ft - aw - 0.3), 2)
-                    a["y"] = round(max(0.0, req.room_width_ft - ah - 0.3), 2)
-
-    return {
-        "status": "optimized",
-        "conflicts_resolved": len(issues),
-        "issues_found": list(dict.fromkeys(issues)),
-        "optimized_layout": items
     }

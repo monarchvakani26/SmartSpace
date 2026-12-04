@@ -391,6 +391,8 @@ model Order {
   @@map("orders")
 }
 
+// ROADMAP (not used by the app yet): no route reads or writes this model. Kept so the schema matches the planned
+// procurement / installation / payments / analytics modules. Do not rely on it until an API exists.
 model OrderItem {
   id          String   @id @default(cuid())
   order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -424,6 +426,8 @@ model Inventory {
   @@map("inventory")
 }
 
+// ROADMAP (not used by the app yet): no route reads or writes this model. Kept so the schema matches the planned
+// procurement / installation / payments / analytics modules. Do not rely on it until an API exists.
 model InventoryTransaction {
   id          String    @id @default(cuid())
   inventory   Inventory @relation(fields: [inventoryId], references: [id])
@@ -438,6 +442,8 @@ model InventoryTransaction {
 
 // ─── Vendors ───────────────────────────────────────────────────────────────
 
+// ROADMAP (not used by the app yet): no route reads or writes this model. Kept so the schema matches the planned
+// procurement / installation / payments / analytics modules. Do not rely on it until an API exists.
 model Vendor {
   id          String   @id @default(cuid())
   name        String
@@ -456,6 +462,8 @@ model Vendor {
   @@map("vendors")
 }
 
+// ROADMAP (not used by the app yet): no route reads or writes this model. Kept so the schema matches the planned
+// procurement / installation / payments / analytics modules. Do not rely on it until an API exists.
 model PurchaseOrder {
   id          String   @id @default(cuid())
   poNumber    String   @unique
@@ -474,6 +482,8 @@ model PurchaseOrder {
 
 // ─── Installations ─────────────────────────────────────────────────────────
 
+// ROADMAP (not used by the app yet): no route reads or writes this model. Kept so the schema matches the planned
+// procurement / installation / payments / analytics modules. Do not rely on it until an API exists.
 model Installation {
   id          String   @id @default(cuid())
   project     Project  @relation(fields: [projectId], references: [id])
@@ -490,6 +500,8 @@ model Installation {
   @@map("installations")
 }
 
+// ROADMAP (not used by the app yet): no route reads or writes this model. Kept so the schema matches the planned
+// procurement / installation / payments / analytics modules. Do not rely on it until an API exists.
 model InstallationPhoto {
   id             String       @id @default(cuid())
   installation   Installation @relation(fields: [installationId], references: [id], onDelete: Cascade)
@@ -503,6 +515,8 @@ model InstallationPhoto {
 
 // ─── Payments ──────────────────────────────────────────────────────────────
 
+// ROADMAP (not used by the app yet): no route reads or writes this model. Kept so the schema matches the planned
+// procurement / installation / payments / analytics modules. Do not rely on it until an API exists.
 model Payment {
   id          String   @id @default(cuid())
   projectId   String
@@ -537,6 +551,8 @@ model Task {
 
 // ─── AI ────────────────────────────────────────────────────────────────────
 
+// ROADMAP (not used by the app yet): no route reads or writes this model. Kept so the schema matches the planned
+// procurement / installation / payments / analytics modules. Do not rely on it until an API exists.
 model AiRecommendation {
   id          String   @id @default(cuid())
   projectId   String
@@ -550,6 +566,8 @@ model AiRecommendation {
   @@map("ai_recommendations")
 }
 
+// ROADMAP (not used by the app yet): no route reads or writes this model. Kept so the schema matches the planned
+// procurement / installation / payments / analytics modules. Do not rely on it until an API exists.
 model AnalyticsSnapshot {
   id            String   @id @default(cuid())
   snapshotDate  DateTime @default(now())

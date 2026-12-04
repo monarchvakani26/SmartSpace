@@ -10,7 +10,7 @@ export const EvaluationPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">AI & Optimization Benchmarks</h1>
+            <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Optimizer Benchmarks</h1>
             <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-indigo-50 border border-primary/20 px-2.5 py-0.5 rounded-full flex items-center gap-1">
               <FlaskConical className="w-3 h-3" /> Live Benchmarks
             </span>

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { allowedOrigins, resolveJwtSecret } from './config';
 import { canAccessProject, projectScope } from './middleware/ownership';
 import { rateLimit } from './middleware/rateLimit';
-import { layoutPatchSchema, loginSchema, projectCreateSchema, roomCreateSchema } from './validation';
+import { inventoryCreateSchema, layoutPatchSchema, loginSchema, projectCreateSchema, roomCreateSchema } from './validation';
 
 describe('JWT secret', () => {
   it('refuses a missing or publicly known secret in production', () => {
@@ -67,6 +67,18 @@ describe('request validation', () => {
     const ok = { items: [{ furnitureItemId: 'f', x: 1, y: 2, widthFt: 3, heightFt: 2 }] };
     expect(layoutPatchSchema.safeParse(ok).success).toBe(true);
     expect(layoutPatchSchema.safeParse({ items: [{ furnitureItemId: 'f', x: 'a', y: 2, widthFt: 3, heightFt: 2 }] }).success).toBe(false);
+  });
+});
+
+describe('inventory validation', () => {
+  it('accepts a valid item and coerces numeric strings', () => {
+    const parsed = inventoryCreateSchema.parse({ name: 'Plywood 18mm', category: 'Boards', unit: 'Sheets', stock: '100', unitPrice: '1500' });
+    expect(parsed.stock).toBe(100);
+  });
+  it('rejects a blank name and negative stock or price', () => {
+    expect(inventoryCreateSchema.safeParse({ name: ' ', category: 'Boards', unit: 'Sheets', stock: 1, unitPrice: 1 }).success).toBe(false);
+    expect(inventoryCreateSchema.safeParse({ name: 'x', category: 'Boards', unit: 'Sheets', stock: -1, unitPrice: 1 }).success).toBe(false);
+    expect(inventoryCreateSchema.safeParse({ name: 'x', category: 'Boards', unit: 'Sheets', stock: 1, unitPrice: -5 }).success).toBe(false);
   });
 });
 

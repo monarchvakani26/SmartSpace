@@ -601,6 +601,20 @@ export const apiService = {
   },
 
   // Inventory
+  createInventoryItem: async (data: Omit<InventoryItem, 'id'>): Promise<{ item: InventoryItem; persistedTo: 'server' | 'local' }> => {
+    try {
+      const res = await apiClient.post('/inventory', data);
+      return { item: res.data, persistedTo: 'server' };
+    } catch (err) {
+      // A real answer from the server (validation, permission, 5xx) must reach the user; only "server unreachable" falls back.
+      if (axios.isAxiosError(err) && err.response) throw err;
+      const db = getDB();
+      const item: InventoryItem = { id: 'inv-' + Date.now(), ...data };
+      db.inventory.unshift(item);
+      saveDB(db);
+      return { item, persistedTo: 'local' };
+    }
+  },
   getInventory: async () => {
     try {
       const res = await apiClient.get('/inventory');
