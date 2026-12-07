@@ -32,6 +32,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       PORT: 4000
+      AUTH_DISABLED: ${AUTH_DISABLED:-true} # TEMPORARY demo: set to false to re-enable login
       UPLOAD_DIR: /app/uploads
       AI_SERVICE_URL: http://ai-service:8000
     volumes:

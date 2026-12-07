@@ -128,7 +128,8 @@ export const MobileDesignPage: React.FC = () => {
   useEffect(() => {
     // A fresh browser starts with a placeholder session ('demo-token') that the server rejects. Send it to the real
     // login (which returns here afterwards) instead of showing a misleading "Room not found".
-    if (useAuthStore.getState().token === 'demo-token') {
+    // TEMPORARY: login redirect disabled for the demo (backend AUTH_DISABLED=true). Re-enable afterwards.
+    if (false && useAuthStore.getState().token === 'demo-token') {
       useAuthStore.getState().logout();
       navigate('/login', { replace: true, state: { from: location.pathname } });
       return;
